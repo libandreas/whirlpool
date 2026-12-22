@@ -89,6 +89,8 @@
 					let complete = true;
 					function reportScanError(path, error) {
 						complete = false;
+						if (window.skipDeniedScanEntry?.(path, error)) return;
+						console.warn(`[ProjectAccess] scan-failed | folder=${JSON.stringify(directory.handle.name)} | path=${JSON.stringify(path)} | message=${error.message}`);
 						document.dispatchEvent(new CustomEvent('pdf-document-error', {
 							detail: { message: `${path}: ${error.name}: ${error.message}` }
 						}));
@@ -128,7 +130,6 @@
 									locations: [{ folderId: directory.id, parent: handle, handle: child, relativePath, size, lastModified }] });
 							} catch (error) {
 								if (scanRevision !== revision) return;
-								console.warn(`[ProjectAccess] file-unavailable | folder=${JSON.stringify(directory.handle.name)} | path=${JSON.stringify(relativePath)} | message=${error.message}`);
 								reportScanError(relativePath, error);
 							}
 						}
