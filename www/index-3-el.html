@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="el-GR">
+
+<head>
+	<script src="tab-3.js"></script>
+	<title>Whirlpool</title>
+	<meta name="description" content="Βρείτε ακριβείς λέξεις και φράσεις σε PDF, σαρώσεις, εικόνες, έγγραφα Word και υπολογιστικά φύλλα. Η αναγνώριση κειμένου γίνεται στη συσκευή σας.">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta charset="UTF-8">	
+
+	<!-- Main scripts -->
+	<script defer src="../common/text-cleaner.js"></script>
+	<script defer src="view-3.js"></script>
+	<script defer src="pdf-extraction.js"></script>
+	<script defer src="tesseract.min.js"></script>
+	<script defer src="ocr-processing.js"></script>
+	<script defer src="text-file.js"></script>
+	<script defer src="rtf-parser.js"></script>
+	<script defer src="docToText.js"></script>
+	<script defer src="jszip.min.js"></script>
+	<script defer src="docx-preview.min.js"></script>
+	<script defer src="word-pagination.js"></script>
+	<script defer src="odt-pagination.js"></script>
+	<script defer src="doc-extraction.js"></script>
+	<script defer src="presentation-extraction.js"></script>
+	<script defer src="xlsx.full.min.js"></script>
+	<script defer src="worker-runtime.js"></script>
+	<script defer src="pdf-source-cache.js"></script>
+	<script defer src="../common/access.js" data-folder-access="multiple"></script>
+	<script defer src="desktop-start.js"></script>
+	<script type="application/json" id="desktop-folders">
+	{
+		"WhatsApp": {
+			"windows": ["{LocalAppData}/Packages/5319275A.WhatsAppDesktop_cv1g1gvanyjgm/LocalState/sessions/*/transfers", "{LocalAppData}/Packages/5319275A.WhatsAppDesktop_cv1g1gvanyjgm/LocalState/shared/transfers", "Downloads/WhatsApp", "Downloads/WhatsApp Downloads", "{Documents}/WhatsApp"],
+			"darwin": ["Library/Group Containers/group.net.whatsapp.WhatsApp.shared/Message/Media", "*/WhatsApp", "*/WhatsApp Downloads"],
+			"linux": ["*/WhatsApp", "*/WhatsApp Downloads"]
+		},
+		"Viber": {
+			"windows": ["{Documents}/ViberDownloads", "{Pictures}/Viber", "Downloads/ViberDownloads"],
+			"darwin": ["*/ViberDownloads", "*/Viber"],
+			"linux": ["*/ViberDownloads", "*/Viber"]
+		}
+	}
+	</script>
+	<script defer src="project.js"></script>
+	<script defer src="search-text.js"></script>
+	<script defer src="search-data.js"></script>
+	<link rel="prefetch" href="search-worker.js">
+	<script defer src="parser.js"></script>
+	<script defer src="../common/message-manager-trial.js"></script>
+	<script defer src="../common/message-manager-review.js"></script>
+	<!-- Optional search UI memory: remove this script to disable saved searches and keywords. -->
+	<script defer src="search-ui-memory.js"></script>
+	<script defer src="ui.js"></script>
+	<link rel="stylesheet" href="view-3.css">
+
+
+	<!-- Storage adapter for unified storage interface -->
+	<script src="../common/storage-adapter.js"></script>
+	<link rel="stylesheet" href="api-manager-3.css">
+
+	<!-- Error Handler -->
+	<script async src="../common/functions.js"></script>
+	<script defer src="../common/errors-handler.js"></script>
+	<script defer src="../service-worker-pwa-ui.js"></script>
+	<link rel="stylesheet" href="../common/errors-handler.css">
+
+
+	<!-- Favicon -->
+	<link rel="icon" href="../favicon-3-192.png" type="image/png">
+	<link rel="shortcut icon" href="../favicon-3-192.png" type="image/png">
+	<link rel="apple-touch-icon" href="../favicon-3-192.png">
+	<link rel="manifest" href="../manifest-3.webmanifest">
+
+	<!-- PDF Search -->
+	<link rel="stylesheet" href="search.css">
+
+	<meta property="og:image" content="https://libandreas.github.io/whirlpool/favicon-3-facebook.webp">
+
+	<!-- Not in Chrome Build Start -->
+	<!-- Not in Chrome Build End -->
+</head>
+
+<body class="with-chat" id="chat-body">
+	<!-- Drop box -->
+	<div id="drop-screen"></div>
+
+
+
+	<div id="folder-access-screen" class="ufo-login-overlay" role="dialog" aria-modal="true" aria-labelledby="folder-access-title" style="display:none">
+		<div class="ufo-login-popup">
+			<div class="ufo-login-header">
+				<div class="ufo-error-icon">📂</div>
+				<h3 id="folder-access-title" class="ufo-login-title">Η πρόσβαση στους φακέλους σας διακόπηκε.</h3>
+				<h4>Το πρόγραμμα περιήγησης διέκοψε την πρόσβαση στον φάκελο για λόγους ασφαλείας.</h4>
+			</div>
+			<div class="ufo-login-buttons">
+				<div class="ufo-login-main-buttons">
+					<a href="#" id="folder-access-reject-button" class="login-btn reject">
+						<span aria-hidden="true">❌</span>
+						Ανάκληση πρόσβασης
+					</a>
+					<a href="#" id="folder-access-grant-button" class="login-btn primary">
+						<span aria-hidden="true">✔️</span>
+						Παραχώρηση πρόσβασης
+					</a>
+				</div>
+				
+			</div>
+			<div class="ufo-login-header">
+				<h4 style="white-space:normal; overflow-wrap:anywhere"><span aria-hidden="true">📁</span>&nbsp;<span id="folder-access-name"></span></h4>
+			</div>
+			<button type="button" class="ufo-login-close close-popup" id="close-folder-access-screen" aria-label="Κλείσιμο">❌</button>
+		</div>
+	</div>
+
+
+	<div id="trial-license-screen" class="ufo-login-overlay" role="dialog" aria-modal="true" aria-labelledby="trial-license-title" hidden>
+		<div class="ufo-login-popup">
+			<div class="ufo-login-header">
+				<div class="ufo-error-icon">🔑</div>
+				<h3 id="trial-license-title" class="ufo-login-title"></h3>
+			</div>
+			<div class="ufo-login-buttons">
+				<div class="ufo-login-main-buttons">
+					<button type="button" data-usage-submit-license class="login-btn white" style="width:100%;max-width:none"><span aria-hidden="true">🔑</span> Εισαγωγή κλειδιού άδειας χρήσης</button>
+					<!-- To restore purchases, remove the button above, uncomment the original layout below and restore the purchase URL and link assignment in tab-3.js. -->
+					<!--
+					<a data-usage-purchase-link class="login-btn primary" target="_blank" rel="noopener noreferrer">
+						<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" style="flex-shrink:0"><path d="M12 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0Zm-.007 5.12c4.48 0 5.995 3.025 6.064 4.744h-3.239c-.069-.962-.897-2.406-2.896-2.406-2.136 0-3.514 1.857-3.514 4.126 0 2.27 1.378 4.125 3.514 4.125 1.93 0 2.758-1.512 3.103-3.025h-3.103v-1.238h6.509v6.327h-2.855v-3.989c-.207 1.444-1.102 4.264-4.617 4.264-3.516 0-5.584-2.82-5.584-6.326 0-3.645 2.276-6.602 6.618-6.602z"/></svg>
+						Purchase license
+					</a>
+					<button type="button" data-usage-submit-license class="login-btn white"><span aria-hidden="true">🔑</span> Εισαγωγή κλειδιού άδειας χρήσης</button>
+					-->
+				</div>
+			</div>
+			<div class="ufo-login-header">
+				<p>Η άδεια χρήσης ισχύει επ’ αόριστον και περιλαμβάνει δωρεάν ενημερώσεις.</p>
+			</div>
+			<button type="button" class="ufo-login-close close-popup" id="close-trial-license" aria-label="Κλείσιμο">❌</button>
+		</div>
+	</div>
+
+	<div class="pdf-source-actions">
+		<button class="pdf-action-button" type="button" id="menud" title="Κύριο μενού" aria-label="Κύριο μενού" aria-controls="nav" aria-expanded="false"><img src="menu_weather.png" alt="" width="17" height="17"></button>
+		<button class="pdf-action-button" type="button" id="menux" title="Κλείσιμο μενού" aria-label="Κλείσιμο μενού" aria-controls="nav" aria-expanded="true">❌</button>
+		
+		<input id="pdf-file-input" type="file" multiple hidden>
+		<button class="pdf-action-button pdf-open-file-trigger" id="open-pdf-file-button" type="button" title="Προσθήκη ενός ή περισσότερων αρχείων" aria-label="Προσθήκη αρχείων">
+			<span aria-hidden="true">📎</span>
+			<span class="pdf-action-label">Προσθήκη αρχείων</span>
+		</button>
+		<button class="pdf-action-button" id="open-pdf-folder-button" type="button" title="Σύνδεση φακέλου" aria-label="Σύνδεση φακέλου" hidden>
+			<span aria-hidden="true">📁</span>
+			<span class="pdf-action-label">Σύνδεση<span> φακέλου</span></span>
+		</button>
+		<button type="button" class="pdf-action-button menu-coming-soon" title="Gmail" aria-label="Gmail"><img src="gmail.svg" alt="" width="21" height="21"></button>
+		<button type="button" class="pdf-action-button menu-coming-soon" title="Outlook" aria-label="Outlook"><img src="outlook.svg" alt="" width="21" height="21"></button>
+		<button type="button" class="pdf-action-button" id="connect-whatsapp" data-folder-source="WhatsApp" title="WhatsApp" aria-label="WhatsApp" aria-pressed="false"><img src="whatsapp.svg" alt="" width="21" height="21"></button>
+		<button type="button" class="pdf-action-button" id="connect-viber" data-folder-source="Viber" title="Viber" aria-label="Viber" aria-pressed="false"><img src="viber.svg" alt="" width="21" height="21"></button>
+	</div>
+
+
+	<!-- Combined Settings box -->
+	<div id="settingsdiv">
+		<div class="custom-api-box">
+			<div class="historybox">
+
+				<!-- Default Language Section -->
+				<div class="settings-section">
+					<h4>Προεπιλεγμένη γλώσσα</h4>
+					<div class="form-group">
+						<select id="chat-language" name="chat-language" class="api-input">
+							<option value="auto">Αυτόματη επιλογή</option>
+							<option value="bg-BG">Βουλγαρικά</option>
+							<option value="da-DK">Δανικά</option>
+							<option value="en-US">Αγγλικά</option>
+							<option value="fr-FR">Γαλλικά</option>
+							<option value="de-DE">Γερμανικά</option>
+							<option value="el-GR">Ελληνικά</option>
+							<option value="he-IL">Εβραϊκά</option>
+							<option value="hu-HU">Ουγγρικά</option>
+							<option value="id-ID">Ινδονησιακά</option>
+							<option value="ja-JP">Ιαπωνικά</option>
+							<option value="pt-BR">Πορτογαλικά (Βραζιλίας)</option>
+							<option value="ro-RO">Ρουμανικά</option>
+							<option value="zh-CN">Κινεζικά (Απλοποιημένα)</option>
+							<option value="es-ES">Ισπανικά (Ισπανίας)</option>
+							<option value="tr-TR">Τουρκικά</option>
+						</select>
+						<p><em>Το OCR αναγνωρίζει αγγλικά και τη γλώσσα που επιλέγετε. Την πρώτη φορά που χρησιμοποιείτε μια γλώσσα χρειάζεται σύνδεση στο διαδίκτυο. Τα μενού διατίθενται στα ελληνικά και στα αγγλικά.</em></p>
+					</div>
+				</div>
+
+				<!-- License Key Section -->
+				<div class="settings-section not-in-vscode">
+					<h4>Κλειδί άδειας χρήσης</h4>
+					<p>Επικολλήστε το κλειδί που λάβατε κατά την αγορά.</p>
+					<div class="form-group">
+						<!-- <label for="license-key-input">License Key:</label> -->
+						<input type="text" id="license-key-input" class="api-input" placeholder="Εισαγάγετε το κλειδί άδειας χρήσης">
+					</div>
+					<div class="api-info">
+						<p><small>Κατάσταση: <span id="license-key-status">Έλεγχος άδειας χρήσης…</span></small></p>
+					</div>
+				</div>
+
+				<div class="settings-section">
+					<h4>Μέγεθος προβολής</h4>
+					<p>Ρυθμίστε το μέγεθος των στοιχείων του περιβάλλοντος εργασίας.</p>
+					<div id="ui-zoom-controls" class="button-row" role="group" aria-label="Μέγεθος προβολής">
+						<button type="button" id="ui-zoom-out" class="btn secondary-btn" aria-label="Σμίκρυνση" title="Σμίκρυνση" disabled>−</button>
+						<output id="ui-zoom-value" aria-live="polite">100%</output>
+						<button type="button" id="ui-zoom-in" class="btn secondary-btn" aria-label="Μεγέθυνση" title="Μεγέθυνση" disabled>+</button>
+					</div>
+				</div>
+
+				<br>
+				<div class="settings-section" id="viber-files-settings" hidden>
+					<h4>Αρχεία Viber</h4>
+					<div class="form-group">
+						<label for="viber-documents">Έγγραφα</label>
+						<input type="text" class="api-input" id="viber-documents" spellcheck="false">
+					</div>
+					<div class="form-group">
+						<label for="viber-pictures">Εικόνες</label>
+						<input type="text" class="api-input" id="viber-pictures" spellcheck="false">
+					</div>
+					<div class="form-group">
+						<label for="viber-downloads">Λήψεις</label>
+						<input type="text" class="api-input" id="viber-downloads" spellcheck="false">
+					</div>
+					<button type="button" class="btn secondary-btn" id="viber-reset">Επαναφορά προεπιλογών</button>
+				</div>
+
+			</div>
+
+		</div>
+	</div>
+
+	<!-- PDF Search screen -->
+	<div id="mobile-block" aria-hidden="true"></div>
+	<ul id="nav" aria-label="Κύριο μενού">
+		
+		<li><button id="menu-add-files-button" type="button" title="Προσθήκη αρχείων" data-source-action="open-pdf-file-button">📎 Προσθήκη αρχείων</button></li>
+		<li id="menu-connect-folder-item" hidden><button id="menu-connect-folder-button" type="button" title="Σύνδεση φακέλου" data-source-action="open-pdf-folder-button">📁 Σύνδεση φακέλου</button></li>
+		
+		<li><button type="button" class="menu-coming-soon" title="Υπό ανάπτυξη"><img src="gmail.svg" alt="" width="19" height="19">Gmail</button></li>
+		<li><button type="button" class="menu-coming-soon" title="Υπό ανάπτυξη"><img src="outlook.svg" alt="" width="19" height="19">Outlook</button></li>
+		<li><button type="button" class="menu-coming-soon" aria-disabled="true" title="Υπό ανάπτυξη">✉️ Ηλεκτρονικό ταχυδρομείο (SMTP)</button></li>
+		<li><button type="button" class="menu-coming-soon" aria-disabled="true" title="Υπό ανάπτυξη"><img src="google-drive.svg" alt="" width="19" height="19">Google Drive</button></li>
+		<li><button type="button" class="menu-coming-soon" aria-disabled="true" title="Υπό ανάπτυξη"><img src="onedrive.svg" alt="" width="19" height="19">OneDrive</button></li>
+		<li><button type="button" data-source-action="connect-whatsapp" aria-pressed="false"><img src="whatsapp.svg" alt="" width="19" height="19">WhatsApp</button></li>
+		<li><button type="button" data-source-action="connect-viber" aria-pressed="false"><img src="viber.svg" alt="" width="19" height="19">Viber</button></li>
+		<li><button class="pdf-processing-button" id="refresh-indexing-button" type="button" title="Αναδημιουργία ευρετηρίου" aria-label="Αναδημιουργία ευρετηρίου">⚡ Αναδημιουργία ευρετηρίου</button></li>
+		<li><a href="#" title="Εκκαθάριση συνημμένων" id="clear-active-document-button" class="settings-utility-link">🧹 Εκκαθάριση συνημμένων</a></li>
+		<li><a href="#" title="Ρυθμίσεις και άδεια χρήσης" id="settings-button">🔑 Ρυθμίσεις και άδεια χρήσης</a></li>
+		<!-- <li class="not-in-greek"><a class="not-in-greek" target="_blank" href="https://andreaspa.gumroad.com/l/whirlpool/">🔗 Purchase License</a></li> -->
+		<li><a href="https://apps.microsoft.com/detail/9P7015R6PRW9" target="_blank" rel="noopener" title="Κοινοποίηση εφαρμογής" id="share-button">🔗 Κοινοποίηση εφαρμογής</a></li>
+	</ul>
+
+	<div id="pdf-search-div">
+		<div class="pdf-search-screen">
+			<div class="pdf-search-controls">
+				<label class="pdf-search-input-wrapper" for="pdf-search-input">
+					<button class="pdf-search-input-icon" id="pdf-search-input-icon" type="button" title="Αναζήτηση" aria-label="Αναζήτηση">🔍</button>
+					<input id="pdf-search-input" type="search" placeholder="Ακριβής λέξη ή φράση" spellcheck="false">
+				</label>
+			</div>
+
+			<div class="pdf-search-results">
+				<button class="pdf-search-empty-state pdf-open-file-trigger" type="button">
+					<img src="../favicon-3.png" alt="">
+					<span data-empty-message="Σύρετε εδώ τα έγγραφά σας ή επικολλήστε τα για να ξεκινήσετε">⏳ Φόρτωση αρχείων…</span>
+				</button>
+			</div>
+			<form id="chat-form" method="POST" enctype="multipart/form-data">
+				<div class="document-progress-row">
+					<div class="document-progress" id="document-progress" aria-label="Πρόοδος επεξεργασίας εγγράφων">
+						<div class="document-progress-fill" id="document-progress-fill"></div>
+						<div class="document-progress-label" id="document-progress-label" role="status">Η επεξεργασία ολοκληρώθηκε</div>
+					</div>
+				</div>
+
+			</form>
+		</div>
+	</div>
+	<script data-goatcounter="https://pa-andreas.goatcounter.com/count" src="goatcounter.js"></script>
+</body>
+
+</html>

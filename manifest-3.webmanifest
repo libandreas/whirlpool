@@ -1,0 +1,42 @@
+{
+	"id": "/whirlpool/www/index-3.html",
+	"start_url": "www/index-3.html",
+	"scope": "www/",
+	"display": "standalone",
+	"name": "Whirlpool",
+	"short_name": "Whirlpool",
+	"homepage_url": "https://libandreas.github.io/whirlpool/",
+	"privacy_policy_url": "https://libandreas.github.io/whirlpool/web/privacy-policy.html",
+	"summary": "Search local documents for exact words and phrases",
+	"description": "Find exact words and phrases in PDFs, scans, images, Word documents, spreadsheets, presentations and text files. OCR runs on your device.",
+	"icons": [
+		{
+			"src": "favicon-3-71.png",
+			"sizes": "71x71",
+			"type": "image/png"
+		},
+		{
+			"src": "favicon-3-150.png",
+			"sizes": "150x150",
+			"type": "image/png"
+		},
+		{
+			"src": "favicon-3-300.png",
+			"sizes": "300x300",
+			"type": "image/png"
+		},
+		{
+			"src": "favicon-3-192.png",
+			"sizes": "192x192",
+			"type": "image/png",
+			"purpose": "any"
+		},
+		{
+			"src": "favicon-3-512.png",
+			"sizes": "512x512",
+			"type": "image/png",
+			"purpose": "any"
+		}
+	],
+	"version": "26.11.8"
+}

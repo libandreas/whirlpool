@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<!-- Desktop viewer bridge -->
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Whirlpool</title>
+	<link rel="icon" href="../favicon-3-192.png" type="image/png">
+	<link rel="stylesheet" href="view-3.css">
+	<link rel="stylesheet" href="search.css">
+	<link rel="stylesheet" href="../common/errors-handler.css">
+	<script defer src="../common/errors-handler.js"></script>
+	<script defer src="worker-runtime.js"></script>
+	<script defer src="pdf-source-cache.js"></script>
+	<script defer src="jszip.min.js"></script>
+	<script defer src="docx-preview.min.js"></script>
+	<script defer src="docToText.js"></script>
+	<script defer src="word-pagination.js"></script>
+	<script defer src="odt-pagination.js"></script>
+	<script defer src="xlsx.full.min.js"></script>
+	<script defer src="view.pdf.js"></script>
+	<script defer src="view.ocr.js"></script>
+	<script defer src="view.image-actions.js"></script>
+	<script defer src="view.image.js"></script>
+	<script defer src="view.presentation.js"></script>
+	<script defer src="view.document.js"></script>
+</head>
+<body class="document-viewer">
+	<header class="document-viewer-toolbar" hidden>
+		<button id="document-pages-toggle" class="pdf-action-button" type="button" title="Pages" aria-label="Pages" aria-controls="document-thumbnails" aria-expanded="false">☰</button>
+		<strong id="document-title"></strong>
+		<form id="document-navigation" aria-label="Page navigation">
+			<button id="document-previous" class="pdf-action-button" type="button" title="Previous page" aria-label="Previous page">‹</button>
+			<input id="document-page-number" type="number" min="1" step="1" inputmode="numeric" aria-label="Page number" required>
+			<span>/ <span id="document-page-total"></span></span>
+			<button id="document-next" class="pdf-action-button" type="button" title="Next page" aria-label="Next page">›</button>
+			<button id="document-zoom-out" class="pdf-action-button" type="button" title="Zoom out" aria-label="Zoom out">−</button>
+			<span id="document-zoom-level" aria-label="Zoom level">100%</span>
+			<button id="document-zoom-in" class="pdf-action-button" type="button" title="Zoom in" aria-label="Zoom in">+</button>
+			<button id="document-fit-page" class="pdf-action-button" type="button" title="Fit to page" aria-label="Fit to page" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="1"/><path d="m9 8 3-3 3 3M12 5v5m-3 6 3 3 3-3m-3 3v-5"/></svg></button>
+		</form>
+		<div id="document-actions" hidden>
+			<button id="document-two-pages" class="pdf-action-button" type="button" title="Two-page view" aria-label="Two-page view" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="4" width="9" height="16" rx="1"/><rect x="13" y="4" width="9" height="16" rx="1"/></svg></button>
+			<button id="document-info" class="pdf-action-button" type="button" title="Document properties" aria-label="Document properties"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v2"/></svg></button>
+			<button id="document-print" class="pdf-action-button" type="button" title="Print" aria-label="Print"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1"/></svg></button>
+			<button id="document-download" class="pdf-action-button" type="button" title="Download" aria-label="Download"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 7V4h6l2 3h10v13H3z"/></svg></button>
+		</div>
+	</header>
+	<p id="document-status" role="status">Opening document…</p>
+	<div class="document-viewer-body">
+		<nav id="document-thumbnails" aria-label="Pages" hidden></nav>
+		<main id="document-pages" tabindex="0" aria-label="Document"></main>
+	</div>
+	<nav id="document-sheet-tabs" role="tablist" aria-label="Sheets" hidden></nav>
+	<dialog id="document-properties" aria-labelledby="document-properties-title">
+		<header class="document-properties-header">
+			<h2 id="document-properties-title">Document properties</h2>
+			<form method="dialog">
+				<button type="submit" aria-label="Close" title="Close" autofocus>×</button>
+			</form>
+		</header>
+		<dl></dl>
+	</dialog>
+	<script data-goatcounter="https://pa-andreas.goatcounter.com/count" src="goatcounter.js"></script>
+</body>
+</html>
