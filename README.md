@@ -1,6 +1,6 @@
 # Document search
 
-[English](https://libandreas.github.io/whirlpool/www/index-3.html) · [Ελληνικά](https://libandreas.github.io/whirlpool/www/index-3-el.html)
+[English](https://libandreas.github.io/whirlpool/www/index.html) · [Ελληνικά](https://libandreas.github.io/whirlpool/www/index-el.html)
 
 Choose **Add Files** or **Connect Folder** and enter a word or phrase. Select a result to open the document. The app searches filenames and text in PDFs, Word documents, spreadsheets, presentations and text files on your device.
 

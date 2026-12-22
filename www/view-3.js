@@ -546,7 +546,7 @@ async function applyInterfaceLanguage(preference) {
 	pendingLanguagePage = null;
 	if (useGreek === greekUI) return;
 	const url = new URL(location.href);
-	url.pathname = new URL(useGreek ? 'index-3-el.html' : 'index-3.html', url).pathname;
+	url.pathname = new URL(useGreek ? 'index-el.html' : 'index.html', url).pathname;
 	pendingLanguagePage = url.href;
 	openLanguagePage();
 	if (pendingLanguagePage) {

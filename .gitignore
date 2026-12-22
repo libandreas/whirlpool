@@ -60,8 +60,8 @@
 !/common/message-manager-review.js
 
 !/www/
-!/www/index-3.html
-!/www/index-3-el.html
+!/www/index.html
+!/www/index-el.html
 !/www/tab-3.js
 !/www/api-manager-3.css
 !/www/desktop-start.js

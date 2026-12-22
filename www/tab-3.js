@@ -1,6 +1,6 @@
 const APP_HOST_PORT = 3212;
 const greekUI = document.documentElement.lang === 'el-GR';
-window.folderAccessNamespace = new URL('index-3.html', location.href).pathname;
+window.folderAccessNamespace = new URL('index.html', location.href).pathname;
 window.appVersionManifestUrl = 'https://libandreas.github.io/whirlpool/manifest-3.webmanifest';
 document.documentElement.classList.toggle('greek-language', greekUI);
 window.folderAccessReadOnly = true; // Ζητάμε μόνο ανάγνωση στους συνδεδεμένους φακέλους.

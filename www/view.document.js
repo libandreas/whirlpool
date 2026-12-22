@@ -106,7 +106,7 @@ const greekViewer = viewerParameters.get('lang') === 'el';
 			if (names.some(name => !name || name === '.' || name === '..' || name.includes('\\'))) {
 				throw new Error('Invalid file path.');
 			}
-			const sidebarPath = new URL('index-3.html', location.href).pathname;
+			const sidebarPath = new URL('index.html', location.href).pathname;
 			let folder;
 			if (typeof APP_HOST_ORIGIN !== 'undefined') {
 				const folders = JSON.parse(localStorage.getItem(`computer-projects:${sidebarPath}`) || '[]');

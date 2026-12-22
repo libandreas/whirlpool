@@ -1,6 +1,6 @@
 {
-	"id": "/whirlpool/www/index-3.html",
-	"start_url": "www/index-3.html",
+	"id": "/whirlpool/www/index.html",
+	"start_url": "www/index.html",
 	"scope": "www/",
 	"display": "standalone",
 	"name": "Whirlpool",
