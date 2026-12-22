@@ -1,14 +1,13 @@
-const ocrModelBase = 'https://tessdata.projectnaptha.com/4.0.0/';
+const remotePdfModels = !self.desktopPlatform && !['localhost', '127.0.0.1', '[::1]'].includes(self.location.hostname);
 const pdfModelMemory = new Map();
 
-async function loadPdfModel(code, progress) {
-	const url = `${ocrModelBase}${code}.traineddata.gz`;
+async function loadPdfModel(url, options, progress) {
 	if (pdfModelMemory.has(url)) {
 		progress({ status: 'loading-model' });
 		return pdfModelMemory.get(url);
 	}
 	let cache = null;
-	if ('caches' in self) {
+	if (options.remote && 'caches' in self) {
 		try {
 			cache = await caches.open('pdf-search-models-v2');
 		} catch (error) {
@@ -17,11 +16,11 @@ async function loadPdfModel(code, progress) {
 		}
 	}
 	let response = cache ? await cache.match(url) : null;
-	const downloading = !response;
+	const downloading = !response && options.remote;
 	progress({ status: downloading ? 'downloading-model' : 'loading-model' });
 	if (!response) response = await fetch(url, { signal: AbortSignal.timeout(120000) });
 	if (!response.ok) throw new Error(`Model unavailable: HTTP ${response.status} | url=${url}`);
-	const total = Number(response.headers.get('content-length')) || 0;
+	const total = options.bytes || Number(response.headers.get('content-length')) || 0;
 	let buffer;
 	if (downloading && response.body) {
 		const reader = response.body.getReader();
@@ -39,7 +38,13 @@ async function loadPdfModel(code, progress) {
 		for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
 		buffer = bytes.buffer;
 	} else buffer = await response.arrayBuffer();
-	if (!buffer.byteLength) throw new Error(`Empty OCR model: ${url}`);
+	if (!buffer.byteLength) throw new Error(`Empty model: ${url}`);
+	if (options.bytes && buffer.byteLength !== options.bytes) throw new Error(`Model size mismatch | url=${url}`);
+	if (options.sha256) {
+		const digest = await crypto.subtle.digest('SHA-256', buffer);
+		const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+		if (hash !== options.sha256) throw new Error(`Model SHA-256 mismatch | url=${url}`);
+	}
 	if (cache && downloading) {
 		try {
 			await cache.put(url, new Response(buffer));
@@ -59,12 +64,16 @@ async function loadPdfModel(code, progress) {
 
 	async function createWorker(name, options) {
 		let osdBytes;
-		if (name === 'image-parser-worker.js') {
-			if (!orientationModel) orientationModel = loadPdfModel('osd', progress => {
-				document.dispatchEvent(new CustomEvent('pdf-ocr-progress', { detail: {
-					languages: 'OSD', status: progress.status,
-					percentage: progress.total ? Math.floor(progress.current / progress.total * 100) : null
-				} }));
+		if (remotePdfModels && name === 'image-parser-worker.js') {
+			if (!orientationModel) orientationModel = loadPdfModel('https://tessdata.projectnaptha.com/4.0.0/osd.traineddata.gz', {
+				remote: true
+			}, progress => document.dispatchEvent(new CustomEvent('pdf-embedding-model-progress', {
+				detail: { ...progress, model: 'OCR orientation' }
+			}))).catch(error => {
+				document.dispatchEvent(new CustomEvent('pdf-embedding-model-progress', {
+					detail: { status: 'model-error', model: 'OCR orientation', error: error.message }
+				}));
+				throw error;
 			});
 			osdBytes = await orientationModel;
 		}
@@ -95,7 +104,7 @@ async function loadPdfModel(code, progress) {
     signal.addEventListener('abort', abort, { once: true });
     worker.onmessage = ({ data }) => {
      if (data.type === 'model-progress') {
-      if (data.status !== 'model-ready') document.dispatchEvent(new CustomEvent('pdf-ocr-progress', { detail: { ...data, languages: 'OSD' } }));
+      document.dispatchEvent(new CustomEvent('pdf-embedding-model-progress', { detail: data }));
       return;
      }
      if (data.error) reject(Object.assign(new Error(data.error), { name: data.errorName || 'Error' }));
@@ -127,6 +136,7 @@ async function loadPdfModel(code, progress) {
   } finally {
    if (abort) signal.removeEventListener('abort', abort);
    worker?.terminate();
+   document.dispatchEvent(new CustomEvent('pdf-embedding-model-progress', { detail: { status: 'model-ready' } }));
   }
  }
  document.addEventListener('pdf-batch-start', () => { orientationModel = null; });

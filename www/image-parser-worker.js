@@ -15,10 +15,17 @@ self.onmessage = async ({ data: { file, osdBytes } }) => {
 		previewContext.fillRect(0, 0, preview.width, preview.height);
 		previewContext.drawImage(bitmap, 0, 0, preview.width, preview.height);
 
-		if (!orientationModel) throw new Error('OCR orientation model was not loaded.');
-		detector = await Tesseract.createWorker([{ code: 'osd', data: new Uint8Array(orientationModel) }], Tesseract.OEM.TESSERACT_ONLY, {
+		let modelBytes = orientationModel;
+		if (!modelBytes) {
+			self.postMessage({ type: 'model-progress', status: 'loading-model', model: 'OCR orientation' });
+			const response = await fetch(new URL('../tessdata/osd.traineddata.gz', self.location.href));
+			if (!response.ok) throw new Error(`OCR orientation model unavailable: HTTP ${response.status}`);
+			modelBytes = await response.arrayBuffer();
+		}
+		detector = await Tesseract.createWorker([{ code: 'osd', data: new Uint8Array(modelBytes) }], Tesseract.OEM.TESSERACT_ONLY, {
 			workerPath: new URL('worker.min.js', self.location.href).href,
 			corePath: new URL('tesseract-core-simd.wasm.js', self.location.href).href,
+			langPath: new URL('../tessdata', self.location.href).href,
 			workerBlobURL: false, legacyCore: true, legacyLang: true,
 			cacheMethod: 'none'
 		});

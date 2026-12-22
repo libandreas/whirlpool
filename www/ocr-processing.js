@@ -112,7 +112,8 @@ async function getRecognizer(signal, interrupted) {
 	const creation = (async () => {
 		const languageData = await Promise.all(languages.split('+').map(async code => ({
 			code, data: new Uint8Array(await loadPdfModel(
-				code,
+				remotePdfModels ? `https://tessdata.projectnaptha.com/4.0.0/${code}.traineddata.gz` : new URL(`../tessdata/${code}.traineddata.gz`, document.baseURI).href,
+				{ remote: remotePdfModels },
 				progress => {
 					if (signal.aborted || stopped || !currentJob) return;
 					emit('pdf-ocr-progress', { ...currentJob, languages: code, status: progress.status,
@@ -124,7 +125,7 @@ async function getRecognizer(signal, interrupted) {
 		return Tesseract.createWorker(languageData, Tesseract.OEM.LSTM_ONLY, {
 		workerPath: new URL('worker.min.js', document.baseURI).href,
 		corePath: new URL('tesseract-core-simd.wasm.js', document.baseURI).href,
-		langPath: ocrModelBase,
+		langPath: new URL('../tessdata', document.baseURI).href,
 		cacheMethod: 'none',
 		workerBlobURL: false,
 		logger: (message) => {
@@ -258,7 +259,7 @@ async function scan(documentHash, pageNumber, signal, interrupted) {
 				assertCurrent();
 				if (!aiOperation) throw error;
 				errors++;
-				const message = `${error.name || 'Error'}: ${error.message || String(error)}${error.code != null ? ` (code ${error.code})` : ''}`;
+				const message = `${error.name || 'Error'}: ${error.message || String(error)}`;
 				warnings.push({ stage: 'OCR', imageNumber: image.imageNumber, message });
 				await saveFailure(image, message);
 				console.error(`[OCRWorker] image-failed | imageHash=${image.imageHash} | message=${message}`);
@@ -312,7 +313,7 @@ window.processPdfOcr = async (connection, documentHash, pageNumber, checkCurrent
 			console.log(`[PDFOCR] skipped | documentHash=${documentHash} | locale=${locale} | reason=unknown-language`);
 			emit('pdf-language-warning', { documentHash, message: 'Unknown language. Select a language in Settings. OCR was skipped.' });
 			// Skip this document without disabling OCR for later processing.
-			summary = { enabled: true, skipped: true, reason: greekUI ? 'Επιλέξτε γλώσσα στις ρυθμίσεις και επαναφέρετε το ευρετήριο.' : 'Select a language in Settings and reset indexing.', processed: 0, errors: 0 };
+			summary = { enabled: true, skipped: true, reason: 'unknown-language', processed: 0, errors: 0 };
 			return summary;
 		}
 		languages = language === 'eng' ? 'eng' : `eng+${language}`;

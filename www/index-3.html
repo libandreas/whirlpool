@@ -4,7 +4,7 @@
 <head>
 	<script src="tab-3.js"></script>
 	<title>Whirlpool</title>
-	<meta name="description" content="Find exact words and phrases in PDFs, scans, images, Word documents and spreadsheets. OCR runs on your device.">
+	<meta name="description" content="Find what you need across your computer, even if you don’t remember the exact words. Search by meaning in PDFs, Word documents, Excel files and scanned images.">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<meta charset="UTF-8">	
 
@@ -45,13 +45,16 @@
 	<script defer src="project.js"></script>
 	<script defer src="search-text.js"></script>
 	<script defer src="search-data.js"></script>
-	<link rel="prefetch" href="search-worker.js">
+	<script defer src="partial-matching.js"></script>
+	<script defer src="fuzzy-matching.js"></script>
+	<script defer src="document-search.js"></script>
 	<script defer src="parser.js"></script>
 	<script defer src="../common/message-manager-trial.js"></script>
 	<script defer src="../common/message-manager-review.js"></script>
 	<!-- Optional search UI memory: remove this script to disable saved searches and keywords. -->
 	<script defer src="search-ui-memory.js"></script>
 	<script defer src="ui.js"></script>
+	<!-- Parser diagnostics -->
 	<link rel="stylesheet" href="view-3.css">
 
 
@@ -109,6 +112,7 @@
 			</div>
 			<div class="ufo-login-header">
 				<h4 style="white-space:normal; overflow-wrap:anywhere"><span aria-hidden="true">📁</span>&nbsp;<span id="folder-access-name"></span></h4>
+				<!-- <h4>Install the <a href="https://ceres-assistant.com/whirlpool/" target="_blank" rel="noopener noreferrer">Computer version</a> to keep your folders connected without having to grant access again.</h4> -->
 			</div>
 			<button type="button" class="ufo-login-close close-popup" id="close-folder-access-screen" aria-label="Close">❌</button>
 		</div>
@@ -168,6 +172,8 @@
 
 				<!-- Default Language Section -->
 				<div class="settings-section">
+				</div>
+				<div class="settings-section">
 					<h4>Default language</h4>
 					<div class="form-group">
 						<select id="chat-language" name="chat-language" class="api-input">
@@ -188,7 +194,7 @@
 							<option value="es-ES">Spanish (Spain)</option>
 							<option value="tr-TR">Turkish</option>
 						</select>
-						<p><em>OCR reads English and the selected language. Connect to the internet the first time you use a language. Menus are available in English and Greek.</em></p>
+						<p><em>Choose the language for the interface. This will also be the preferred language for optical character recognition (OCR).</em></p>
 					</div>
 				</div>
 
@@ -232,6 +238,13 @@
 					</div>
 					<button type="button" class="btn secondary-btn" id="viber-reset">Restore defaults</button>
 				</div>
+				<div class="settings-section">
+					<h4>Debugging</h4>
+					<label class="checkbox-label">
+						<input type="checkbox" id="view-raw-parser-setting">
+						<span>View Raw Parser Scanning</span>
+					</label>
+				</div>
 
 			</div>
 
@@ -264,8 +277,13 @@
 			<div class="pdf-search-controls">
 				<label class="pdf-search-input-wrapper" for="pdf-search-input">
 					<button class="pdf-search-input-icon" id="pdf-search-input-icon" type="button" title="Search" aria-label="Search">🔍</button>
-					<input id="pdf-search-input" type="search" placeholder="Find an exact word or phrase" spellcheck="false">
+					<input id="pdf-search-input" type="search" placeholder="Search documents" spellcheck="false">
 				</label>
+
+				<div class="pdf-tolerance-control" id="pdf-tolerance-control" style="--tolerance: 0.428571; --tolerance-color: hsl(97.142857 65% 78%);">
+					<span>Similarity score <output id="pdf-tolerance-value" for="pdf-tolerance-input">0.60</output></span>
+					<input id="pdf-tolerance-input" type="range" min="0.3" max="1" step="0.01" value="0.6" aria-label="Similarity score" title="Move left for more relaxed matching, right for stricter matching.">
+				</div>
 			</div>
 
 			<div class="pdf-search-results">

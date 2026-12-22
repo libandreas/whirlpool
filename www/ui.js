@@ -5,6 +5,11 @@
 	container.dataset.emptyMessage = initialCaption.dataset.emptyMessage || initialCaption.textContent.trim();
 	const input = document.getElementById('pdf-search-input');
 	const icon = document.getElementById('pdf-search-input-icon');
+	const similarityInput = document.getElementById('pdf-tolerance-input');
+	const advanced = Boolean(window.contentEmbeddings);
+	if (!advanced) {
+		document.getElementById('view-raw-parser-setting').closest('.settings-section').remove();
+	}
 	const activeDocuments = new Map();
 	document.addEventListener('pdf-explorer-path', ({ detail: hash }) => {
 		const active = activeDocuments.get('user:' + hash);
@@ -12,6 +17,7 @@
 	});
 	const pendingPages = new Map();
 	let searchController = null;
+	let thresholdTimer;
 	let worker = null;
 	let revision = 0;
 	let submittedQuery = '';
@@ -29,12 +35,14 @@
 	if (savedSearch) {
 		input.value = savedSearch.input;
 		submittedQuery = savedSearch.query;
+		similarityInput.value = savedSearch.threshold;
+		window.addEventListener('load', () => similarityInput.dispatchEvent(new Event('input')), { once: true });
 	}
 
 	function updateSearchStatus() {
-		const busy = Boolean(worker && (workerBusy || rendering || pendingPages.size));
+		const busy = Boolean(searchController && (workerBusy || rendering || pendingPages.size));
 		icon.classList.toggle('searching', busy);
-		if (!busy && warnOnEmpty && worker) {
+		if (!busy && warnOnEmpty && searchController) {
 			warnOnEmpty = false;
 			if (!searchFailed) {
 				if (!container.querySelector('.document-keyword')) trigger_warning((greekUI ? 'Δεν βρέθηκαν αποτελέσματα.' : 'No results found.'));
@@ -86,23 +94,22 @@
 
 	function documentViewerUrl(record, pageNumber, keyword = '', imageNumber = null, start = null, end = null) {
 		const url = new URL('view.html', document.baseURI);
-		// Keep document paths and search terms out of HTTP requests to the static host.
-		const parameters = new URLSearchParams();
-		if (greekUI) parameters.set('lang', 'el');
+		if (greekUI) url.searchParams.set('lang', 'el');
 		if (record.source === 'project') {
-			parameters.set('folderId', record.folderId);
-			parameters.set('path', record.relativePath);
+			url.searchParams.set('folderId', record.folderId);
+			url.searchParams.set('path', record.relativePath);
 		} else {
-			parameters.set('hash', record.hash);
+			url.searchParams.set('hash', record.hash);
 		}
-		if (pageNumber > 0 && record.parser !== 'image' && !record.type?.startsWith('image/')) parameters.set(record.parser === 'sheetjs' ? 'sheet' : 'page', pageNumber);
-		if (pageNumber > 0 && keyword) parameters.set('keyword', keyword);
+		if (pageNumber > 0 && record.parser !== 'image' && !record.type?.startsWith('image/')) url.searchParams.set(record.parser === 'sheetjs' ? 'sheet' : 'page', pageNumber);
+		if (pageNumber > 0 && keyword) url.searchParams.set('keyword', keyword);
+		if (pageNumber > 0 && imageNumber > 0) url.searchParams.set('image', imageNumber);
 		if (imageNumber > 0 && start != null && end != null) {
-			parameters.set('image', imageNumber);
-			parameters.set('start', start);
-			parameters.set('end', end);
+			url.searchParams.set('start', start);
+			url.searchParams.set('end', end);
 		}
-		url.hash = parameters.toString();
+		url.hash = url.searchParams.toString();
+		url.search = '';
 		return url.href;
 	}
 
@@ -171,7 +178,7 @@
 				const [key, data] = pendingPages.entries().next().value;
 				pendingPages.delete(key);
 				const active = activeDocuments.get(data.viewKey);
-				if (!active || data.id !== revision) continue;
+				if (!active || data.id !== revision || data.threshold !== Number(similarityInput.value)) continue;
 				let item = active.pages.get(data.pageNumber);
 				if (!data.terms.length) {
 					item?.remove();
@@ -199,7 +206,7 @@
 						updateResultsVisibility();
 						return;
 					}
-					if (activeDocuments.get(data.viewKey) !== active || pendingPages.has(key)) continue;
+					if (activeDocuments.get(data.viewKey) !== active || data.threshold !== Number(similarityInput.value) || pendingPages.has(key)) continue;
 				}
 				if (!item) {
 					item = document.createElement('li');
@@ -244,22 +251,24 @@
 						});
 						tag.append(sourceLink);
 						tags.append(tag);
-						if (worker && data.type === 'results') {
+						if (searchController && data.type === 'results') {
 							addedSearchResults = true;
 							if (!lastSearchKeyword?.isConnected || (lastSearchKeyword.compareDocumentPosition(tag) & Node.DOCUMENT_POSITION_FOLLOWING)) lastSearchKeyword = tag;
 						}
 					}
 					tag.dataset.sourceTerm = result.term;
-					tag.dataset.source = result.source || 'filename';
-					tag.dataset.segment = result.segment || '';
 					tag.dataset.before = result.before;
 					tag.dataset.after = result.after;
 					tag.dataset.start = result.start;
 					tag.dataset.end = result.end;
+					tag.dataset.source = result.source;
+					if (result.segment !== undefined) tag.dataset.segment = result.segment;
 					tag.querySelector('.document-keyword-label').textContent = result.term;
 					const position = tags.children[count];
 					if (position !== tag) tags.insertBefore(tag, position || null);
-					tag.title = (greekUI ? 'Ακριβής αντιστοίχιση' : 'Exact match') + (result.source === 'ocr' ? ' · OCR' : '');
+					const labels = { exact: (greekUI ? 'Ακριβής αντιστοίχιση' : 'Exact match'), compound: (greekUI ? 'Λέξεις με ή χωρίς κενό' : 'Joined or separated words'), abbreviation: (greekUI ? 'Συντομογραφία' : 'Abbreviated word'), prefix: (greekUI ? 'Αντιστοίχιση προθέματος' : 'Prefix match'),
+						damerau: (greekUI ? 'Ορθογραφική αντιστοίχιση' : 'Spelling match'), trigram: (greekUI ? 'Παρόμοια ορθογραφία' : 'Similar spelling'), semantic: (greekUI ? 'Σημασιολογική ομοιότητα (FastText)' : 'FastText similarity') };
+					tag.title = labels[result.match] + (result.allTermsOnPage ? (greekUI ? ' · Βρέθηκαν όλοι οι όροι αναζήτησης στη σελίδα' : ' · All search terms matched on this page') : '');
 					const isPdf = active.record.type === 'application/pdf' || active.record.parser === 'pdfjs';
 					const sourceLink = tag.querySelector('.document-keyword-source');
 					if (!active.record.previewOnly && (isPdf || active.record.type?.startsWith('image/') || ['mammoth', 'jsdoc', 'webodf', 'sheetjs', 'image', 'web-ppt', 'odp'].includes(active.record.parser))) {
@@ -274,13 +283,13 @@
 						if (addedSearchResults) followSearchResults();
 						addedSearchResults = false;
 						await new Promise(resolve => setTimeout(resolve, 0));
-						if (data.id !== revision || !item.isConnected || pendingPages.has(key)) break;
+						if (data.id !== revision || !item.isConnected || pendingPages.has(key) || data.threshold !== Number(similarityInput.value)) break;
 					}
 				}
 				updateResultsVisibility();
 				if (addedSearchResults) followSearchResults();
 				// Optional search UI memory: retain only keywords already rendered.
-				if (data.id === revision && item.isConnected) {
+				if (data.id === revision && item.isConnected && data.threshold === Number(similarityInput.value)) {
 					const visible = new Set(Array.from(tags.children, tag => tag.dataset.occurrence));
 					window.searchUiMemory?.savePage(active.record, data.pageNumber,
 						data.terms.filter(result => visible.has(result.id)));
@@ -295,6 +304,7 @@
 	}
 
 	function stopWorker() {
+		clearTimeout(thresholdTimer);
 		revision++;
 		searchController?.abort();
 		searchController = null;
@@ -309,11 +319,12 @@
 	}
 
 	async function submitSearch(warn = false) {
+		if (input.value.trim().length === 1) return;
 		if (warn && (!input.value.trim() || !activeDocuments.size)) return;
 		stopWorker();
 		submittedQuery = input.value.trim();
 		// Optional search UI memory: a new search replaces the previous snapshot.
-		window.searchUiMemory?.begin(input.value, submittedQuery);
+		window.searchUiMemory?.begin(input.value, submittedQuery, Number(similarityInput.value));
 		searchFailed = false;
 		lastSearchKeyword = null;
 		for (const active of activeDocuments.values()) { active.tree.replaceChildren(); active.pages.clear(); }
@@ -328,26 +339,38 @@
 		const id = revision;
 		searchController = new AbortController();
 		const signal = searchController.signal;
-		let currentWorker;
+		let currentWorker = null;
+		let database;
 		try {
-			currentWorker = await window.pdfWorkers.create('search-worker.js');
+			if (advanced) currentWorker = await window.pdfWorkers.create('advanced-search-worker.js');
+			else database = await window.openSearchDatabase();
 		} catch (error) {
 			if (signal.aborted || id !== revision) return;
 			searchFailed = true;
 			icon.title = error.message;
 			stopWorker();
-			console.error(`[PDFSearch] worker-start-failed | message=${error.message}`);
+			console.error(`[PDFSearch] search-start-failed | code=${error.code} | message=${error.message}`);
 			return;
 		}
-		if (signal.aborted || id !== revision) { currentWorker.terminate(); return; }
+		if (signal.aborted || id !== revision) { currentWorker?.terminate(); return; }
 		worker = currentWorker;
 		workerBusy = true;
-		currentWorker.onmessage = async ({ data }) => {
+		const receive = async data => {
 			if (data.id !== revision || worker !== currentWorker) return;
+			if (data.type === 'query-vectors') {
+				try {
+					const result = await window.contentEmbeddings.queryVectors(data.texts, data.language);
+					if (id === revision && worker === currentWorker) currentWorker.postMessage({ type: 'query-vectors', requestId: data.requestId, result });
+				} catch (error) {
+					if (id === revision && worker === currentWorker) currentWorker.postMessage({ type: 'query-vectors', requestId: data.requestId, error: error.message });
+				}
+				return;
+			}
 			if (data.type === 'status') {
 				workerBusy = data.busy;
 				if (!data.busy) document.dispatchEvent(new CustomEvent('pdf-search-progress', { detail: null }));
 			} else if (data.type === 'results') {
+				if (data.threshold !== Number(similarityInput.value)) return;
 				for (const [viewKey, active] of activeDocuments) {
 					if (active.record.hash === data.hash) pendingPages.set(`${viewKey}:${data.pageNumber}`, { ...data, viewKey });
 				}
@@ -368,6 +391,13 @@
 			}
 			updateSearchStatus();
 		};
+		if (!advanced) {
+			const threshold = Number(similarityInput.value);
+			startDocumentSearch(database, submittedQuery, threshold, signal, data => receive({ ...data, id, threshold }));
+			updateSearchStatus();
+			return;
+		}
+		currentWorker.onmessage = event => receive(event.data);
 		currentWorker.onerror = event => {
 			if (worker !== currentWorker) return;
 			searchFailed = true;
@@ -376,7 +406,26 @@
 			updateSearchStatus();
 			console.error(`[PDFSearch] worker-failed | message=${event.message}`);
 		};
-		currentWorker.postMessage({ id, text: submittedQuery });
+		const text = submittedQuery;
+		let language = null;
+		try {
+			language = await window.contentEmbeddings.prepareQuery(text);
+			if (id !== revision || worker !== currentWorker) return;
+			console.log(`[PDFSearch] query-language | query=${JSON.stringify(text)} | detected=${language.detectedLanguage || 'und'} | language=${language.language} | confidence=${language.confidence.toFixed(3)} | usedDefault=${language.usedDefault === true} | embeddings=${language.supported}`);
+			if (!language.supported) {
+				document.dispatchEvent(new CustomEvent('pdf-language-warning', { detail: {
+					message: language.language === 'und'
+						? (greekUI ? 'Δεν αναγνωρίστηκε η γλώσσα αναζήτησης. Επιλέξτε μια υποστηριζόμενη γλώσσα στις ρυθμίσεις. Η αναζήτηση κειμένου παραμένει διαθέσιμη.' : 'Search language is unknown. Select a supported language in Settings. Text matching remains available.')
+						: (greekUI ? `Η σημασιολογική αναζήτηση δεν υποστηρίζεται για τη γλώσσα ${language.name}. Η αναζήτηση κειμένου παραμένει διαθέσιμη.` : `${language.name} is not supported for semantic search. Text matching remains available.`)
+				} }));
+			}
+		} catch (error) {
+			if (id !== revision || worker !== currentWorker) return;
+			searchFailed = true;
+			icon.title = error.message;
+			console.error(`[PDFSearch] language-detection-failed | message=${error.message}`);
+		}
+		currentWorker.postMessage({ id, text, language, threshold: Number(similarityInput.value) });
 		updateSearchStatus();
 	}
 
@@ -411,7 +460,7 @@
 			await window.pdfProjectAccess.load();
 			if (readRevision !== documentReadRevision) return;
 			database = await new Promise((resolve, reject) => {
-				const request = indexedDB.open(searchText.databaseName, searchText.databaseVersion);
+				const request = indexedDB.open('ceres-pdf-search', searchText.databaseVersion);
 				request.onupgradeneeded = () => request.transaction.abort();
 				request.onsuccess = () => resolve(request.result);
 				request.onerror = () => reject(request.error);
@@ -602,7 +651,7 @@
 			const key = `${record.viewKey}:${page.pageNumber}`;
 			if (active.pages.has(page.pageNumber) || pendingPages.has(key)) continue;
 			pendingPages.set(key, { ...page, hash: record.hash, viewKey: record.viewKey,
-				id: revision });
+				id: revision, threshold: Number(similarityInput.value) });
 		}
 		renderPages();
 		active.section.dataset.source = record.source || 'user';
@@ -641,6 +690,22 @@
 		// Optional search UI memory.
 		window.searchUiMemory?.updateInput(input.value);
 		if (!input.value.trim()) { stopSearchScroll(); submitSearch(); }
+	});
+	similarityInput.addEventListener('input', () => {
+		if (!advanced && searchController) {
+			clearTimeout(thresholdTimer);
+			thresholdTimer = setTimeout(() => submitSearch(), 150);
+		}
+		// Optional search UI memory: restored results have no worker to refilter them.
+		if (window.searchUiMemory && window.searchUiMemory.read().threshold !== Number(similarityInput.value)) {
+			window.searchUiMemory?.setThreshold(Number(similarityInput.value));
+			if (!worker) {
+				pendingPages.clear();
+				for (const active of activeDocuments.values()) { active.tree.replaceChildren(); active.pages.clear(); }
+				updateResultsVisibility();
+			}
+		}
+		worker?.postMessage({ type: 'threshold', threshold: Number(similarityInput.value) });
 	});
 	function showEmptyState() {
 		documentReadRevision++;
@@ -689,8 +754,10 @@
 		}
 		trigger_warning(message.innerHTML);
 	});
-	for (const name of ['pdf-parser-error', 'pdf-ocr-error', 'pdf-document-error']) document.addEventListener(name, ({ detail }) => {
-		console.error(`[PDFSearch] event=${name} | documentHash=${detail.documentHash || ''} | message=${detail.message}`);
+	for (const name of ['pdf-parser-error', 'pdf-ocr-error', 'pdf-document-error', 'pdf-language-warning']) document.addEventListener(name, ({ detail }) => {
+		const message = `[PDFSearch] event=${name} | documentHash=${detail.documentHash || ''} | message=${detail.message}`;
+		if (name === 'pdf-language-warning') console.warn(message);
+		else console.error(message);
 	});
 	window.addEventListener('load', () => window.runPdfCommand('restore-document'));
 	window.addEventListener('pagehide', () => {

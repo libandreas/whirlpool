@@ -51,8 +51,6 @@
 
 !/common/
 !/common/access.js
-!/common/access-computer-fs.js
-!/common/access-computer-stdio.js
 !/common/functions.js
 !/common/storage-adapter.js
 !/common/text-cleaner.js
@@ -75,7 +73,9 @@
 !/www/search-data.js
 !/www/search-text.js
 !/www/search-ui-memory.js
-!/www/search-worker.js
+!/www/partial-matching.js
+!/www/fuzzy-matching.js
+!/www/document-search.js
 !/www/worker-runtime.js
 !/www/pdf-source-cache.js
 !/www/pdf-extraction.js

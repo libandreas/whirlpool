@@ -157,6 +157,7 @@ window.addEventListener('load', () => {
 	const progressFill = document.getElementById('document-progress-fill');
 	const progressLabel = document.getElementById('document-progress-label');
 	let processing = false;
+	let modelStatus = window.contentEmbeddingModelStatus?.status === 'model-ready' ? null : window.contentEmbeddingModelStatus;
 	let lastProgress = [];
 	let overallProgress = { percentage: 100, unknown: false, finished: true, failed: 0 };
 	let progressTimer = 0;
@@ -187,16 +188,29 @@ window.addEventListener('load', () => {
 
 	function setProgress(current = 1, total = 1, label) {
 		lastProgress = [current, total, label];
-		const { percentage, unknown, finished } = overallProgress;
-		if (!processing && finished) label = (greekUI ? 'Η επεξεργασία ολοκληρώθηκε' : 'Process Complete');
+		if (modelStatus) {
+			const model = modelStatus.model || (modelStatus.language ? `FastText ${modelStatus.language}` : 'FastText');
+			if (modelStatus.status === 'downloading-model') label = `${greekUI ? 'Λήψη' : 'Downloading'} ${model}${modelStatus.total ? ` ${Math.floor(modelStatus.current / modelStatus.total * 100)}%` : ''}`;
+			else if (modelStatus.status === 'model-error') label = (greekUI ? `Το μοντέλο ${model} δεν είναι διαθέσιμο` : `${model} unavailable`);
+			else label = (greekUI ? `Φόρτωση ${model}` : `Loading ${model}`);
+		}
+		let { percentage, unknown, finished } = overallProgress;
+		const loadingModel = modelStatus?.status === 'loading-model' || label?.startsWith((greekUI ? 'Φόρτωση OCR ' : 'Loading OCR '));
+		if (loadingModel) unknown = true;
+		if (modelStatus?.status === 'downloading-model') {
+			unknown = !modelStatus.total;
+			percentage = modelStatus.total ? Math.min(100, modelStatus.current / modelStatus.total * 100) : 0;
+		}
+		if (!modelStatus && finished) label = (greekUI ? 'Η επεξεργασία ολοκληρώθηκε' : 'Process Complete');
 		progress.classList.toggle('indeterminate', unknown);
 		progressFill.style.width = unknown ? '' : `${percentage}%`;
 		progressLabel.textContent = label || (processing ? (greekUI ? `${current} από ${total}` : `${current} of ${total}`) : (greekUI ? 'Η επεξεργασία ολοκληρώθηκε' : 'Process Complete'));
-		progressLabel.title = `${unknown ? (greekUI ? 'Υπολογισμός όγκου εργασίας' : 'Estimating total work') : (greekUI ? `Συνολική πρόοδος ${percentage.toFixed(1).replace(".", ",")}%` : `Overall ${percentage.toFixed(1)}%`)} | ${progressLabel.textContent}`;
+		progressLabel.title = modelStatus?.error || `${unknown ? (greekUI ? 'Υπολογισμός όγκου εργασίας' : 'Estimating total work') : (greekUI ? `Συνολική πρόοδος ${percentage.toFixed(1).replace(".", ",")}%` : `Overall ${percentage.toFixed(1)}%`)} | ${progressLabel.textContent}`;
+		if (loadingModel) progressLabel.title = progressLabel.textContent;
 		if (unknown) progress.removeAttribute('aria-valuenow');
 		else progress.setAttribute('aria-valuenow', String(Math.round(percentage)));
 		progress.setAttribute('aria-valuetext', unknown ? (greekUI ? 'Υπολογισμός όγκου εργασίας' : 'Estimating total work') : (greekUI ? `Συνολική πρόοδος ${percentage.toFixed(1).replace(".", ",")}%` : `Overall ${percentage.toFixed(1)}%`));
-		if (searchProgress) {
+		if (searchProgress && !modelStatus && !loadingModel) {
 			progressLabel.textContent = searchProgress.label;
 			progressLabel.title = searchProgress.label;
 			progress.setAttribute('aria-valuetext', searchProgress.label);
@@ -208,21 +222,38 @@ window.addEventListener('load', () => {
 		let database;
 		try {
 			database = await new Promise((resolve, reject) => {
-				const request = indexedDB.open(searchText.databaseName, searchText.databaseVersion);
+				const request = indexedDB.open('ceres-pdf-search', searchText.databaseVersion);
 				request.onupgradeneeded = () => request.transaction.abort();
 				request.onsuccess = () => resolve(request.result);
 				request.onerror = () => reject(request.error);
 			});
 			const snapshot = await new Promise((resolve, reject) => {
-				const transaction = database.transaction(['documentText', 'processingState']);
+				const stores = ['documentText', 'pageText', 'ocrText', 'processingState'];
+				if (window.contentEmbeddings) stores.push('embeddingState');
+				const transaction = database.transaction(stores);
 				const documents = transaction.objectStore('documentText').getAll();
 				const state = transaction.objectStore('processingState').get('current');
 				const selection = transaction.objectStore('processingState').get('active-selection');
-				transaction.oncomplete = () => resolve({ documents: documents.result, state: state.result || {}, selection: selection.result || [] });
+				const ocrProgress = transaction.objectStore('processingState').get('ocr-progress');
+				const embeddingProgress = transaction.objectStore('processingState').get('embedding-progress');
+				const embeddings = window.contentEmbeddings && transaction.objectStore('embeddingState').getAll();
+				const pages = [], recognized = [];
+				for (const name of ['pageText', 'ocrText']) {
+					const request = transaction.objectStore(name).openCursor();
+					request.onsuccess = () => {
+						const cursor = request.result;
+						if (!cursor) return;
+						const { documentHash, contentRevision, pageNumber, imageNumber, imageCount, pipelineComplete, status } = cursor.value;
+						(name === 'pageText' ? pages : recognized).push({ documentHash, contentRevision, pageNumber, imageNumber, imageCount, pipelineComplete, status });
+						cursor.continue();
+					};
+				}
+				transaction.oncomplete = () => resolve({ documents: documents.result, state: state.result || {}, selection: selection.result || [],
+					pages, recognized, embeddings: embeddings?.result, ocr: ocrProgress.result, embedding: embeddingProgress.result });
 				transaction.onabort = () => reject(transaction.error);
 			});
 			if (progressClosed || readRevision !== progressRevision) return;
-			const { state } = snapshot;
+			const { state, ocr, embedding } = snapshot;
 			const selected = new Set(snapshot.selection);
 			const records = snapshot.documents.filter(record => selected.has(record.hash) &&
 				(!state.busy && !state.preparing || record.progressBatch === state.batchId));
@@ -233,7 +264,32 @@ window.addEventListener('load', () => {
 				const pageCount = record.pageCount || estimatedPages;
 				total += pageCount;
 				if (record.done || record.failed) { completed += pageCount; continue; }
-				completed += record.processedPages || 0;
+				for (const page of snapshot.pages.filter(row => row.documentHash === record.hash && row.contentRevision === record.contentRevision)) {
+					if (page.pipelineComplete) { completed++; continue; }
+					const recognized = snapshot.recognized.filter(row => row.documentHash === record.hash && row.contentRevision === record.contentRevision && row.pageNumber === page.pageNumber && row.status === 'complete');
+					const hasOcr = page.imageCount > 0;
+					let ocrFraction = 0;
+					if (hasOcr) {
+						ocrFraction = recognized.length / page.imageCount;
+						if (ocr?.documentHash === record.hash && ocr.contentRevision === record.contentRevision && ocr.pageNumber === page.pageNumber) {
+							ocrFraction = Math.max(ocrFraction, (ocr.current - 1 + (ocr.percentage || 0) / 100) / page.imageCount);
+						}
+					}
+					if (!window.contentEmbeddings) {
+						completed += hasOcr ? 0.2 + 0.8 * Math.min(1, ocrFraction) : 1;
+						continue;
+					}
+					const targets = [{ source: 'pdfjs', segment: page.pageNumber }, ...recognized.map(row => ({ source: 'ocr', segment: row.imageNumber }))];
+					let embeddingFraction = 0;
+					for (const target of targets) {
+						const saved = snapshot.embeddings.find(row => row.documentHash === record.hash && row.contentRevision === record.contentRevision && row.source === target.source && row.segment === target.segment);
+						if (saved?.complete) embeddingFraction++;
+						else if (embedding?.documentHash === record.hash && embedding.contentRevision === record.contentRevision && embedding.source === target.source && embedding.segment === target.segment) {
+							embeddingFraction += embedding.total ? Math.min(1, embedding.current / embedding.total) : 0;
+						}
+					}
+					completed += (hasOcr ? 0.2 + 0.5 * Math.min(1, ocrFraction) : 0.4) + (hasOcr ? 0.3 : 0.6) * embeddingFraction / targets.length;
+				}
 			}
 			const finished = !state.busy && !state.preparing && records.every(record => record.done || record.failed);
 			overallProgress = { percentage: finished ? 100 : total ? Math.min(99.9, completed / total * 100) : 0,
@@ -249,7 +305,36 @@ window.addEventListener('load', () => {
 	}
 	readOverallProgress();
 	window.addEventListener('pagehide', () => { progressClosed = true; clearTimeout(progressTimer); });
+	document.addEventListener('pdf-embedding-model-progress', ({ detail }) => {
+		modelStatus = detail.status === 'model-ready' ? null : detail;
+		setProgress(...lastProgress);
+	});
+
 	applyRuntimeVisibility();
+	const toleranceInput = document.getElementById('pdf-tolerance-input');
+	const toleranceMinimum = Number(toleranceInput.min);
+	const toleranceMaximum = Number(toleranceInput.max);
+	const toleranceControl = document.getElementById('pdf-tolerance-control');
+	toleranceInput.addEventListener('input', () => {
+		const fraction = (Number(toleranceInput.value) - toleranceMinimum) / (toleranceMaximum - toleranceMinimum);
+		toleranceControl.style.setProperty('--tolerance', fraction);
+		toleranceControl.style.setProperty('--tolerance-color', `hsl(${20 + fraction * 180} 65% 78%)`);
+		document.getElementById('pdf-tolerance-value').value = Number(toleranceInput.value).toLocaleString(document.documentElement.lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+	});
+	toleranceInput.addEventListener('pointerdown', event => {
+		event.preventDefault();
+		toleranceInput.focus();
+		toleranceInput.setPointerCapture(event.pointerId);
+		const bounds = toleranceInput.getBoundingClientRect();
+		toleranceInput.value = String(Math.max(toleranceMinimum, Math.min(toleranceMaximum, toleranceMinimum + (toleranceMaximum - toleranceMinimum) * (event.clientX - bounds.left) / bounds.width)));
+		toleranceInput.dispatchEvent(new Event('input'));
+	});
+	toleranceInput.addEventListener('pointermove', event => {
+		if (!toleranceInput.hasPointerCapture(event.pointerId)) return;
+		const bounds = toleranceInput.getBoundingClientRect();
+		toleranceInput.value = String(Math.max(toleranceMinimum, Math.min(toleranceMaximum, toleranceMinimum + (toleranceMaximum - toleranceMinimum) * (event.clientX - bounds.left) / bounds.width)));
+		toleranceInput.dispatchEvent(new Event('input'));
+	});
 	document.addEventListener('pdf-indexing-warning', ({ detail }) => {
 		console.warn(`[PDFSearch] event=pdf-indexing-warning | message=${detail.message}`);
 	});
@@ -259,9 +344,15 @@ window.addEventListener('load', () => {
 		const fraction = (detail.percentage || 0) / 100;
 		const label = detail.status === 'downloading-model'
 			? `${greekUI ? 'Λήψη' : 'Downloading'} OCR ${detail.languages}${detail.percentage !== null ? ` ${detail.percentage}%` : ''}`
-			: detail.status !== 'recognizing text' && detail.status !== 'saved' ? (greekUI ? `Φόρτωση OCR ${detail.languages}` : `Loading OCR ${detail.languages}`)
-			: `OCR · ${greekUI ? 'Σελίδα' : 'Page'} ${detail.pageNumber}${detail.total > 1 ? ` · ${greekUI ? 'Εικόνα' : 'Image'} ${detail.current}/${detail.total}` : ''} (${detail.percentage || 0}%)`;
+			: detail.status !== 'recognizing text' ? (greekUI ? `Φόρτωση OCR ${detail.languages}` : `Loading OCR ${detail.languages}`)
+			: detail.pageNumber ? `OCR · ${greekUI ? 'Σελίδα' : 'Page'} ${detail.pageNumber}${detail.total > 1 ? ` · ${greekUI ? 'Εικόνα' : 'Image'} ${detail.current}/${detail.total}` : ''} (${detail.percentage || 0}%)` : `OCR ${detail.languages}…`;
 		setProgress(detail.total ? detail.current - 1 + fraction : 0, detail.total, label);
+	});
+	document.addEventListener('pdf-embedding-progress', ({ detail }) => {
+		processing = true;
+		const percentage = detail.total ? Math.round(detail.current / detail.total * 100) : 100;
+		const label = detail.generating ? (greekUI ? `Δημιουργία διανυσμάτων ${percentage}%` : `Create embeddings ${percentage}%`) : (greekUI ? 'Δημιουργία ευρετηρίου' : 'Indexing');
+		setProgress(detail.total ? detail.current : 1, detail.total || 1, detail.pageNumber ? (greekUI ? `${label} · Σελίδα ${detail.pageNumber}` : `${label} · Page ${detail.pageNumber}`) : label);
 	});
 
 	document.addEventListener('click', async event => {
@@ -519,7 +610,6 @@ window.addEventListener('load', () => {
 });
 
 document.addEventListener('DOMContentLoaded', async () => {
-	if (!window.desktopPlatform) return;
 	try {
 		await applyInterfaceLanguage(await getStorageData('.skia/language.txt'));
 	} catch (error) {

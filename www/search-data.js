@@ -17,6 +17,15 @@ function readSearchData(database, operation, args) {
 				}
 			};
 			result = () => ({ records: records.sort((a, b) => a.selectionIndex - b.selectionIndex), busy: Boolean(state.result?.busy || state.result?.preparing) });
+		} else if (operation === 'language') {
+			transaction = database.transaction(['pageText', 'embeddingState']);
+			const page = transaction.objectStore('pageText').get([args.hash, args.page]);
+			const state = transaction.objectStore('embeddingState').get([args.hash, args.source, args.segment]);
+			result = () => ({ pageLanguage: page.result?.embeddingLanguage, indexState: state.result });
+		} else if (operation === 'terms') {
+			transaction = database.transaction('documentTerms');
+			const request = transaction.objectStore('documentTerms').getAll(IDBKeyRange.bound(args.lower, args.upper, args.open), 32);
+			result = () => request.result;
 		} else if (operation === 'row') {
 			transaction = database.transaction(args.store);
 			const request = transaction.objectStore(args.store).get(args.key);

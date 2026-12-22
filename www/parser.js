@@ -101,6 +101,17 @@
 					store.createIndex('documentHash', 'documentHash');
 					if (name === 'ocrText') store.createIndex('imageHash', 'imageHash');
 				}
+				if (!database.objectStoreNames.contains('termVectors')) {
+					database.createObjectStore('termVectors', { keyPath: ['identity', 'term'] });
+				}
+				for (const name of ['documentTerms', 'embeddingState']) {
+					if (database.objectStoreNames.contains(name)) continue;
+					const keyPath = ['documentHash', 'source', 'segment'];
+					if (name === 'documentTerms') keyPath.push('term');
+					const store = database.createObjectStore(name, { keyPath });
+					store.createIndex('documentHash', 'documentHash');
+					store.createIndex('source', 'source');
+				}
 				console.log(`[PDFParser] database-upgrade | database=${DATABASE_NAME} | from=${event.oldVersion} | to=${DATABASE_VERSION}`);
 			};
 			request.onsuccess = () => {
@@ -357,7 +368,7 @@
 				assertCurrent(selection);
 				const { file: source, force } = parsingQueue.shift();
 				processingDocumentHash = source.documentHash || source.hash;
-				console.log(`[PDFParser] file-processing | filename=${JSON.stringify(source.name || source.filename)} | remaining=${parsingQueue.length} | order=parsing,ocr`);
+				console.log(`[PDFParser] file-processing | filename=${JSON.stringify(source.name || source.filename)} | remaining=${parsingQueue.length} | order=parsing,ocr${window.contentEmbeddings ? ',embeddings' : ''}`);
 				try {
 					processingController = new AbortController();
 					try {
@@ -445,6 +456,29 @@
 			if (result?.skipped) warnings.push({ stage: 'OCR', message: result.reason });
 		}
 		checkCurrent();
+		let pageLanguage;
+		try {
+			pageLanguage = await window.contentEmbeddings?.preparePage(database, record.hash, pageNumber, checkCurrent, signal);
+		} catch (error) {
+			checkCurrent();
+			if (!error.aiStage || error.name === 'AbortError') throw error;
+			warnings.push({ stage: 'Language detection', message: `${error.name}: ${error.message}` });
+		}
+		if (pageLanguage) {
+			const segments = [{ source: 'pdfjs', number: pageNumber }, ...pageLanguage.imageNumbers.map(number => ({ source: 'ocr', number }))];
+			for (const segment of segments) {
+				checkCurrent();
+				try {
+					await window.contentEmbeddings.indexContent(database, record.hash, segment.source, checkCurrent, signal, segment.number, pageLanguage);
+				} catch (error) {
+					checkCurrent();
+					if (!error.aiStage || error.name === 'AbortError') throw error;
+					warnings.push({ stage: error.aiStage, imageNumber: segment.source === 'ocr' ? segment.number : undefined,
+						message: `${error.name}: ${error.message}` });
+				}
+			}
+		}
+		checkCurrent();
 		await new Promise((resolve, reject) => {
 			const transaction = database.transaction(['pageText', 'documentText'], 'readwrite');
 			const store = transaction.objectStore('pageText');
@@ -470,6 +504,7 @@
 			transaction.onabort = () => reject(transaction.error);
 		});
 		checkCurrent();
+		document.dispatchEvent(new CustomEvent('pdf-embedding-model-progress', { detail: { status: 'model-ready' } }));
 		emit('pdf-document-processing', { documentHash: record.hash });
 	}
 
@@ -735,6 +770,7 @@
 		}
 	}
 
+	window.openSearchDatabase = openDatabase;
 	window.runPdfCommand = (name, detail = {}) => {
 		if (name === 'skip-file') {
 			if (skippableAttempt && skippableAttempt === detail.attempt && processingDocumentHash === detail.documentHash) {

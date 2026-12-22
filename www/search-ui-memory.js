@@ -2,12 +2,13 @@
 // Stores presentation data only. It never starts a worker or resumes a search.
 (() => {
 	const key = 'ceres-search-ui-memory-v1';
-	let snapshot = { version: 1, input: '', query: '', documents: {} };
+	let snapshot = { version: 1, input: '', query: '', threshold: 0.6, documents: {} };
 	let timer = 0;
 	let dirty = false;
 	try {
 		const saved = JSON.parse(localStorage.getItem(key));
 		if (saved?.version === 1 && typeof saved.input === 'string' && typeof saved.query === 'string' &&
+			Number.isFinite(saved.threshold) && saved.threshold >= 0.3 && saved.threshold <= 1 &&
 			saved.documents && typeof saved.documents === 'object') snapshot = saved;
 	} catch (error) {
 		console.warn(`[SearchUIMemory] restore-failed | message=${error.message}`);
@@ -65,10 +66,15 @@
 			return window.accessDirectories.some(directory => !directory.granted && snapshot.folders?.[directory.id]?.some(record => record.hash === hash));
 		},
 		clearFolder() { delete snapshot.folder; snapshot.folders = {}; changed(); },
-		read() { return { input: snapshot.input, query: snapshot.query }; },
+		read() { return { input: snapshot.input, query: snapshot.query, threshold: snapshot.threshold }; },
 		updateInput(input) { snapshot.input = input; changed(); },
-		begin(input, query) {
-			snapshot = { ...snapshot, version: 1, input, query, documents: {} };
+		begin(input, query, threshold) {
+			snapshot = { ...snapshot, version: 1, input, query, threshold, documents: {} };
+			changed();
+		},
+		setThreshold(threshold) {
+			snapshot.threshold = threshold;
+			snapshot.documents = {};
 			changed();
 		},
 		savePage(record, pageNumber, terms) {
@@ -76,7 +82,8 @@
 			if (!entry || entry.contentRevision !== record.contentRevision) {
 				entry = snapshot.documents[record.hash] = { contentRevision: record.contentRevision, pages: {} };
 			}
-			if (terms.length) entry.pages[pageNumber] = terms;
+			if (terms.length) entry.pages[pageNumber] = terms.map(({ id, term, match, allTermsOnPage, source, segment, start, end, before, after }) =>
+				({ id, term, match, allTermsOnPage, source, segment, start, end, before, after }));
 			else delete entry.pages[pageNumber];
 			changed();
 		},
@@ -87,7 +94,7 @@
 				.map(([page, terms]) => ({ pageNumber: Number(page), terms: terms.filter(result => typeof result.term === 'string' &&
 					typeof result.id === 'string' && Number.isInteger(result.start) && Number.isInteger(result.end) &&
 					typeof result.before === 'string' && typeof result.after === 'string' &&
-					result.match === 'exact') }));
+					['exact', 'compound', 'abbreviation', 'prefix', 'damerau', 'trigram', 'semantic'].includes(result.match)) }));
 		},
 		forget(hash) { delete snapshot.documents[hash]; changed(); },
 		clearResults() { snapshot.documents = {}; changed(); },
