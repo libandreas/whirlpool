@@ -50,10 +50,6 @@ function getApplicationStorageSetting(key) {
 
 const syncedOAuthKeys = ['huggingface-oauth', '.skia/cloudflare-oauth.json'];
 
-function isConnectionStorageKey(key) {
-	return syncedOAuthKeys.includes(key) || /^\.skia\/(?:ai-connection-[\w-]+\.(?:txt|cred)|api-key\.cred)$/.test(key);
-}
-
 function getChromeStorageAreaName(key) {
 	if (syncedOAuthKeys.includes(key)) return 'sync';
 	const setting = getApplicationStorageSetting(key);
@@ -299,18 +295,6 @@ async function initializeStorage() {
 		// Assume available if API exists, as test read might fail in some contexts but write works
 		chromeStorageAvailable = true;
 		chromeStorageSyncAvailable = !!(chrome.storage && chrome.storage.sync);
-		if (location.protocol === 'chrome-extension:') {
-			for (const area of ['local', 'sync']) {
-				void (async () => {
-					try {
-						const keys = await chrome.storage[area].getKeys();
-						console.log(`[StorageDebug] startup extension=${chrome.runtime.id} area=chrome.storage.${area} keys=${JSON.stringify(keys.filter(isConnectionStorageKey))}`);
-					} catch (error) {
-						console.error(`[StorageDebug] startup area=chrome.storage.${area} code=${error.code} error=${error.message}`);
-					}
-				})();
-			}
-		}
 		await navigator.locks.request('ceres-settings-sync-migration', async () => {
 			mark('settings lock acquired');
 			const migrationKey = 'ceres-settings-sync-migrated';
@@ -381,13 +365,10 @@ async function getStorageData(key, options = {}) {
 }
 
 async function readStorageData(key, options = {}) {
-	const trace = typeof location !== 'undefined' && location.protocol === 'chrome-extension:' && isConnectionStorageKey(key);
-	if (trace) console.log(`[StorageDebug] requested key=${key}`);
 	await initStorage();
 	if (shouldUseFileStorage(key)) await globalThis.vscodeFileSystemReady;
 
 	const prepareStoredValue = async (value) => {
-		if (trace) console.log(`[StorageDebug] read key=${key} source=${source} found=${value != null} empty=${value === ''}`);
 		let parsedValue = value;
 		if (typeof value === 'string' && (shouldSerializeAsJson(key) || value.trimStart().startsWith('{'))) {
 			try {
@@ -417,9 +398,6 @@ async function readStorageData(key, options = {}) {
 	};
 
 	const storageRoute = getStorageRoute(key);
-	const source = storageRoute === 'chrome' ? `chrome.storage.${getChromeStorageAreaName(key)}` :
-		storageRoute === 'local' ? 'localStorage' : storageRoute;
-	if (trace) console.log(`[StorageDebug] selected key=${key} source=${source}`);
 	if (globalThis.vscodeFileSystemReady && shouldUseFileStorage(key)) {
 		// if (options.strict) console.log(`[VSCode Filesystem] read | activeDirectory=${globalThis.persistentDirectoryHandle?._path || 'none'} | path=${key} | storage=${storageRoute}`);
 		if (!globalThis.persistentDirectoryHandle) throw new Error(`VS Code project filesystem is unavailable while reading: ${key}`);
