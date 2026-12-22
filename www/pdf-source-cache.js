@@ -152,7 +152,10 @@ exec "$gdbus" call --session --dest org.freedesktop.portal.Desktop --object-path
 			const entries = [];
 			for (const entry of await manifest.json()) {
 				const response = await cache.match(entry.url);
-				if (!response) throw new Error(`Cached file missing: ${entry.name}. Open the file again.`);
+				if (!response) {
+					console.error(`[PDFSourceCache] cached-file-missing | file=${JSON.stringify(entry.name)} | hash=${entry.hash}`);
+					continue;
+				}
 				const file = new File([await response.blob()], entry.name, { type: response.headers.get('Content-Type') || 'application/pdf', lastModified: entry.lastModified });
 				file.relativePath = entry.relativePath;
 				entries.push({ hash: entry.hash, file });

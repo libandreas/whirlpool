@@ -1,5 +1,6 @@
 // Optional search UI memory. Remove this script tag to disable it.
-// Stores presentation data only. It never starts a worker or resumes a search.
+// Stores presentation data and a recovery hint for documents in disconnected folders.
+// It never starts a worker or resumes a search.
 (() => {
 	const key = 'ceres-search-ui-memory-v1';
 	let snapshot = { version: 1, input: '', query: '', threshold: 0.6, documents: {} };
@@ -43,17 +44,30 @@
 				if (!window.accessDirectories.some(directory => directory.id === id)) delete snapshot.folders[id];
 			}
 			const displayed = [];
+			const byHash = new Map(records.map(record => [record.hash, record]));
 			for (const record of records) {
 				if (selected.has(record.hash) && (record.source || 'user') === 'user') {
 					displayed.push({ ...record, source: 'user', viewKey: `user:${record.hash}` });
 				}
 			}
 			for (const directory of window.accessDirectories) {
-				if (directory.granted) {
-					snapshot.folders[directory.id] = records.filter(record => window.pdfProjectAccess.folderIds(record.hash).includes(directory.id))
-						.map(record => ({ ...record, source: 'project',
-							relativePath: window.pdfProjectAccess.relativePath(record.hash, directory.id) }));
+				const previous = snapshot.folders[directory.id] || [];
+				const folderRecords = new Map();
+				for (const record of previous) {
+					const current = byHash.get(record.hash);
+					if (!current) continue;
+					if (directory.granted && !selected.has(record.hash)) continue;
+					folderRecords.set(record.hash, { ...record, ...current, source: 'project',
+						relativePath: current.relativePath || record.relativePath });
 				}
+				if (directory.granted) {
+					for (const record of records) {
+						if (!window.pdfProjectAccess.folderIds(record.hash).includes(directory.id)) continue;
+						folderRecords.set(record.hash, { ...record, source: 'project',
+							relativePath: window.pdfProjectAccess.relativePath(record.hash, directory.id) });
+					}
+				}
+				snapshot.folders[directory.id] = Array.from(folderRecords.values());
 				for (const record of snapshot.folders[directory.id] || []) {
 					displayed.push({ ...record, source: 'project', folderId: directory.id,
 						viewKey: `${directory.id}:${record.hash}`, previewOnly: !directory.granted });
@@ -61,6 +75,10 @@
 			}
 			changed();
 			return displayed;
+		},
+		disconnectedFolderRecords() {
+			return window.accessDirectories.filter(directory => !directory.granted)
+				.flatMap(directory => snapshot.folders?.[directory.id] || []);
 		},
 		hasPendingFolder(hash) {
 			return window.accessDirectories.some(directory => !directory.granted && snapshot.folders?.[directory.id]?.some(record => record.hash === hash));

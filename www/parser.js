@@ -233,7 +233,56 @@
 		await window.pdfProjectAccess.refresh();
 		const entries = [...await window.pdfSourceCache.load(), ...await window.pdfProjectAccess.load()];
 		assertCurrent(selection);
-		const records = await registerSelection(entries, selection, true);
+		const seen = new Set(entries.map(entry => entry.hash));
+		const unavailable = new Map();
+		const previousSelection = await readActiveSelection();
+		assertCurrent(selection);
+		const candidates = new Map();
+		for (const hash of previousSelection) if (!seen.has(hash)) candidates.set(hash, 'selection');
+		for (const record of window.searchUiMemory?.disconnectedFolderRecords?.() || []) {
+			if (record?.hash && !seen.has(record.hash) && !candidates.has(record.hash)) candidates.set(record.hash, 'snapshot');
+		}
+		if (candidates.size) {
+			const stored = await readStoredRecords([...candidates.keys()]);
+			assertCurrent(selection);
+			for (const [hash, origin] of candidates) {
+				const record = stored.get(hash);
+				if (!record) continue;
+				const source = (record.source || 'user') === 'user' ? 'user' : 'project';
+				let failure;
+				let file;
+				try {
+					if (source === 'user') {
+						file = await window.pdfSourceCache.readFile(hash);
+						file.documentHash = hash;
+						file.source = 'user';
+						file.relativePath = record.relativePath || record.filename;
+					} else {
+						await window.pdfProjectAccess.read(hash);
+					}
+				} catch (error) {
+					failure = error;
+				}
+				if (file) {
+					entries.push({ hash, file });
+					seen.add(hash);
+					continue;
+				}
+				if (!failure) {
+					entries.push({ hash, contentHash: record.contentHash || hash, filename: record.filename,
+						relativePath: record.relativePath || record.filename, type: record.type, source: 'project' });
+					seen.add(hash);
+					continue;
+				}
+				const message = `${failure.name}: ${failure.message}${failure.code !== undefined ? ` (code: ${failure.code})` : ''}`;
+				console.error(`[PDFParser] source-unavailable | hash=${hash} | file=${JSON.stringify(record.filename || record.relativePath)} | origin=${origin} | message=${message}`);
+				unavailable.set(hash, message);
+				entries.push({ hash, contentHash: record.contentHash || hash, filename: record.filename,
+					relativePath: record.relativePath || record.filename, type: record.type, source });
+				seen.add(hash);
+			}
+		}
+		const records = await registerSelection(entries, selection, true, unavailable);
 		const selected = new Set(entries.map(entry => entry.hash));
 		for (let index = parsingQueue.length - 1; index >= 0; index--) {
 			const source = parsingQueue[index].file;
@@ -249,7 +298,32 @@
 		processingStateChanged();
 	}
 
-	async function registerSelection(entries, selection, replace = false) {
+	async function readActiveSelection() {
+		const database = await openDatabase();
+		return new Promise((resolve, reject) => {
+			const transaction = database.transaction('processingState');
+			const request = transaction.objectStore('processingState').get('active-selection');
+			transaction.oncomplete = () => resolve(Array.isArray(request.result) ? request.result : []);
+			transaction.onabort = () => reject(transaction.error);
+		});
+	}
+
+	async function readStoredRecords(hashes) {
+		const database = await openDatabase();
+		return new Promise((resolve, reject) => {
+			const transaction = database.transaction('documentText');
+			const store = transaction.objectStore('documentText');
+			const records = new Map();
+			for (const hash of hashes) {
+				const request = store.get(hash);
+				request.onsuccess = () => { if (request.result) records.set(hash, request.result); };
+			}
+			transaction.oncomplete = () => resolve(records);
+			transaction.onabort = () => reject(transaction.error);
+		});
+	}
+
+	async function registerSelection(entries, selection, replace = false, unavailable = new Map()) {
 		const database = await openDatabase();
 		assertCurrent(selection);
 		if (replace) activeSelection = [];
@@ -289,6 +363,20 @@
 						delete record.failureReason;
 						record.processingStatus = 'waiting';
 						record.processingError = '';
+					}
+					const sourceError = unavailable.get(entry.hash);
+					if (!sourceError && record.failed && record.failureReason === 'source-unavailable') {
+						record.failed = false;
+						record.processingStatus = 'waiting';
+						record.processingError = '';
+						delete record.failureReason;
+					}
+					if (sourceError && !record.done && !record.failed) {
+						record.failed = true;
+						record.processingStatus = 'failed';
+						record.processingError = sourceError;
+						record.failureReason = 'source-unavailable';
+						record.indexingVersion = indexingVersion;
 					}
 					if (!record.done && !record.failed) {
 						if (replace && !batchActive) {
