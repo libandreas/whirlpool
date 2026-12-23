@@ -23,7 +23,7 @@ const MSG_MANAGER_REVIEW_PROMPT_FOURTH_THRESHOLD = 30;
 document.addEventListener('DOMContentLoaded', () => {
 	const screen = document.getElementById('trial-license-screen');
 	const closeButton = document.getElementById('close-trial-license');
-	// screen.querySelector('[data-usage-purchase-link]').href = APP_MARKETPLACE_PURCHASE_URL;
+	screen.querySelector('[data-usage-purchase-link]').href = APP_MARKETPLACE_PURCHASE_URL;
 	closeButton.addEventListener('click', () => { screen.hidden = true; });
 	screen.addEventListener('keydown', event => {
 		if (event.key === 'Escape') closeButton.click();
