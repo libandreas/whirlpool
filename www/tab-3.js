@@ -9,7 +9,7 @@ const APP_MARKETPLACE_PURCHASE_URL = 'https://andreaspa.gumroad.com/l/whirlpool'
 const MSG_MANAGER_TRIAL_APP_NAME = 'Whirlpool';
 const APP_SOCIAL_SHARE_URL = 'https://libandreas.github.io/whirlpool/';
 const APP_GUMROAD_PRODUCT_IDS = [
-	'HgrbnZxA7C_fnhkOgQJhiQ==', // Παλιό ή ανενεργό Gumroad product id.
+	'JkyP1zjYtF0ntHUW_e6w0Q==', // Το ενεργό Gumroad product id για την άδεια.
 ];
 const APP_MARKETPLACE_REVIEW_URL = 'https://chromewebstore.google.com/detail/nnoblklejodocgnapekejmlbnfhjkbkp?authuser=0'; // Το link για review στο Chrome Web Store.
 const APP_MARKETPLACE_REVIEW_URL_COMPUTER = window.desktopPlatform
