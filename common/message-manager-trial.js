@@ -556,16 +556,17 @@ async function checkUserTrial(onTrialNotice) {
 		});
 		if (!trial) return true;
 		if (!trial.expired && !trial.showWarning) return true;
-		const licensePrompt = `<a href="${APP_MARKETPLACE_PURCHASE_URL}" target="_blank" rel="noopener noreferrer">Purchase License</a> or enter your license key to continue using ${MSG_MANAGER_TRIAL_APP_NAME}`;
+		const licensePrompt = `Purchase a license or enter your existing license key to continue using ${MSG_MANAGER_TRIAL_APP_NAME}`;
 		if (trial.expired) {
 			const heading = document.getElementById('trial-license-title');
 			const title = 'The free trial period has ended.';
 			const screen = document.getElementById('trial-license-screen');
-			trigger_warning(title + ' ' + licensePrompt + '.');
 			if (screen) {
 				heading.textContent = document.documentElement.lang === 'el-GR' ? 'Η δωρεάν δοκιμαστική περίοδος έληξε.' : title;
 				screen.hidden = false;
 				document.getElementById('close-trial-license').focus();
+			} else {
+				trigger_warning(title + ' ' + licensePrompt + '.');
 			}
 			onTrialNotice?.(trial);
 			return false;

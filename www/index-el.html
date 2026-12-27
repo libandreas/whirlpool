@@ -90,33 +90,6 @@
 
 
 
-	<div id="folder-access-screen" class="ufo-login-overlay" role="dialog" aria-modal="true" aria-labelledby="folder-access-title" style="display:none">
-		<div class="ufo-login-popup">
-			<div class="ufo-login-header">
-				<div class="ufo-error-icon">📂</div>
-				<h3 id="folder-access-title" class="ufo-login-title">Η πρόσβαση στους φακέλους σας διακόπηκε.</h3>
-				<h4>Το πρόγραμμα περιήγησης διέκοψε την πρόσβαση στον φάκελο για λόγους ασφαλείας.</h4>
-			</div>
-			<div class="ufo-login-buttons">
-				<div class="ufo-login-main-buttons">
-					<a href="#" id="folder-access-reject-button" class="login-btn reject">
-						<span aria-hidden="true">❌</span>
-						Ανάκληση πρόσβασης
-					</a>
-					<a href="#" id="folder-access-grant-button" class="login-btn primary">
-						<span aria-hidden="true">✔️</span>
-						Παραχώρηση πρόσβασης
-					</a>
-				</div>
-				
-			</div>
-			<div class="ufo-login-header">
-				<h4 style="white-space:normal; overflow-wrap:anywhere"><span aria-hidden="true">📁</span>&nbsp;<span id="folder-access-name"></span></h4>
-				<!-- <h4>Install the <a href="https://ceres-assistant.com/whirlpool/" target="_blank" rel="noopener noreferrer">Computer version</a> to keep your folders connected without having to grant access again.</h4> -->
-			</div>
-			<button type="button" class="ufo-login-close close-popup" id="close-folder-access-screen" aria-label="Κλείσιμο">❌</button>
-		</div>
-	</div>
 
 
 	<div id="trial-license-screen" class="ufo-login-overlay" role="dialog" aria-modal="true" aria-labelledby="trial-license-title" hidden>
@@ -124,18 +97,21 @@
 			<div class="ufo-login-header">
 				<div class="ufo-error-icon">🔑</div>
 				<h3 id="trial-license-title" class="ufo-login-title"></h3>
+				<p>Για να συνεχίσετε να χρησιμοποιείτε τη σημασιολογική αναζήτηση, αγοράστε μια άδεια χρήσης ή εισαγάγετε το κλειδί της άδειας που έχετε ήδη.</p>
 			</div>
 			<div class="ufo-login-buttons">
 				<div class="ufo-login-main-buttons">
+					<!--
 					<a data-usage-purchase-link class="login-btn primary" target="_blank" rel="noopener noreferrer">
 						<span aria-hidden="true">💎</span>
 						Purchase
 					</a>
+					-->
 					<button type="button" data-usage-submit-license class="login-btn white"><span aria-hidden="true">🔑</span> Εισαγωγή κλειδιού άδειας χρήσης</button>
 				</div>
 			</div>
 			<div class="ufo-login-header">
-				<p>Η άδεια χρήσης ισχύει επ’ αόριστον και περιλαμβάνει δωρεάν ενημερώσεις.</p>
+				<p>Για την απόκτηση άδειας χρήσης, απευθυνθείτε στον προμηθευτή σας ή επισκεφθείτε την επίσημη ιστοσελίδα του προϊόντος.</p>
 			</div>
 			<button type="button" class="ufo-login-close close-popup" id="close-trial-license" aria-label="Κλείσιμο">❌</button>
 		</div>

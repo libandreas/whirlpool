@@ -1606,19 +1606,10 @@ select>option {
 	margin-bottom: 0;
 }
 
-#folder-access-screen {
-	font-size: 14px;
-}
-
-#folder-access-screen .ufo-login-main-buttons {
-	flex-direction: row;
-}
-
 #trial-license-screen .ufo-login-main-buttons {
 	flex-direction: row;
 }
 
-#folder-access-screen .login-btn,
 #trial-license-screen .login-btn {
 	flex: 1 1 0;
 }
@@ -2524,6 +2515,11 @@ img[data-status] {
 }
 #trial-license-screen:not([hidden]) {
 	display: block;
+}
+#trial-license-screen {
+	background: rgba(61, 69, 83, 0.58);
+	-webkit-backdrop-filter: blur(5px);
+	backdrop-filter: blur(5px);
 }
 #trial-license-screen .ufo-login-header a[href^="mailto:"] {
 	color: white;

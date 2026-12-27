@@ -23,7 +23,7 @@ const MSG_MANAGER_REVIEW_PROMPT_FOURTH_THRESHOLD = 30;
 document.addEventListener('DOMContentLoaded', () => {
 	const screen = document.getElementById('trial-license-screen');
 	const closeButton = document.getElementById('close-trial-license');
-	screen.querySelector('[data-usage-purchase-link]').href = APP_MARKETPLACE_PURCHASE_URL;
+	// screen.querySelector('[data-usage-purchase-link]').href = APP_MARKETPLACE_PURCHASE_URL;
 	closeButton.addEventListener('click', () => { screen.hidden = true; });
 	screen.addEventListener('keydown', event => {
 		if (event.key === 'Escape') closeButton.click();
@@ -51,24 +51,3 @@ document.addEventListener('DOMContentLoaded', () => {
 }, { once: true });
 
 
-/*
-// Test folder access screen. Preview buttons close the sample without changing permissions.
-window.addEventListener('load', async () => {
-	await window.folderAccessRecoveryPromise;
-	setTimeout(() => {
-		const preview = document.getElementById('folder-access-screen').cloneNode(true);
-		preview.id = 'folder-access-preview';
-		for (const element of preview.querySelectorAll('[id]')) {
-			element.removeAttribute('id');
-		}
-		for (const button of preview.querySelectorAll('button, a')) {
-			button.addEventListener('click', event => {
-				event.preventDefault();
-				preview.remove();
-			});
-		}
-		preview.style.display = 'block';
-		document.body.appendChild(preview);
-	}, 2000);
-}, { once: true });
-*/

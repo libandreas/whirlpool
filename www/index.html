@@ -90,33 +90,6 @@
 
 
 
-	<div id="folder-access-screen" class="ufo-login-overlay" role="dialog" aria-modal="true" aria-labelledby="folder-access-title" style="display:none">
-		<div class="ufo-login-popup">
-			<div class="ufo-login-header">
-				<div class="ufo-error-icon">📂</div>
-				<h3 id="folder-access-title" class="ufo-login-title">Access to your folders has been disconnected.</h3>
-				<h4>Your browser disconnected access to your folder for security reasons.</h4>
-			</div>
-			<div class="ufo-login-buttons">
-				<div class="ufo-login-main-buttons">
-					<a href="#" id="folder-access-reject-button" class="login-btn reject">
-						<span aria-hidden="true">❌</span>
-						Revoke
-					</a>
-					<a href="#" id="folder-access-grant-button" class="login-btn primary">
-						<span aria-hidden="true">✔️</span>
-						Grant
-					</a>
-				</div>
-				
-			</div>
-			<div class="ufo-login-header">
-				<h4 style="white-space:normal; overflow-wrap:anywhere"><span aria-hidden="true">📁</span>&nbsp;<span id="folder-access-name"></span></h4>
-				<!-- <h4>Install the <a href="https://ceres-assistant.com/whirlpool/" target="_blank" rel="noopener noreferrer">Computer version</a> to keep your folders connected without having to grant access again.</h4> -->
-			</div>
-			<button type="button" class="ufo-login-close close-popup" id="close-folder-access-screen" aria-label="Close">❌</button>
-		</div>
-	</div>
 
 
 	<div id="trial-license-screen" class="ufo-login-overlay" role="dialog" aria-modal="true" aria-labelledby="trial-license-title" hidden>
@@ -124,18 +97,21 @@
 			<div class="ufo-login-header">
 				<div class="ufo-error-icon">🔑</div>
 				<h3 id="trial-license-title" class="ufo-login-title"></h3>
+				<p>Purchase a license or enter your existing license key to continue using semantic search.</p>
 			</div>
 			<div class="ufo-login-buttons">
 				<div class="ufo-login-main-buttons">
+					<!--
 					<a data-usage-purchase-link class="login-btn primary" target="_blank" rel="noopener noreferrer">
 						<span aria-hidden="true">💎</span>
 						Purchase
 					</a>
+					-->
 					<button type="button" data-usage-submit-license class="login-btn white"><span aria-hidden="true">🔑</span> Enter a License</button>
 				</div>
 			</div>
 			<div class="ufo-login-header">
-				<p>The license key provides permanent access and free updates.</p>
+				<p>To obtain a license, contact your supplier or visit the product's official website.</p>
 			</div>
 			<button type="button" class="ufo-login-close close-popup" id="close-trial-license" aria-label="Close">❌</button>
 		</div>
