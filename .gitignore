@@ -50,6 +50,11 @@
 !/flags/??.png
 
 !/common/
+!/AGENTS.md
+!/common/build-desktop.go
+!/common/build-desktop.ps1
+!/common/build-desktop.sh
+!/common/publish-desktop.go
 !/common/access.js
 !/common/functions.js
 !/common/storage-adapter.js
