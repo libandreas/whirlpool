@@ -358,9 +358,11 @@ async function saveLicenseKeyFromInput() {
 		if (!isLicenseValidationConnectionError(validationResult)) {
 			document.dispatchEvent(new CustomEvent('license-status-changed', { detail: { licensed: validationResult.valid } }));
 		}
+		return validationResult.valid;
 	} catch (error) {
 		console.warn(`[License] Failed to save license key: ${error?.stack || error?.message || String(error)}`);
 		setLicenseStatus(MSG_MANAGER_LICENSE_STATUS.connectionError, error?.message || String(error));
+		return false;
 	}
 }
 
@@ -412,69 +414,28 @@ function setupLicenseKeyPersistence() {
 	for (const action of ['copy', 'cut', 'dragstart']) {
 		licenseInput?.addEventListener(action, event => event.preventDefault());
 	}
-	let saveTimeoutId = 0;
-	let lastSavedLicenseValue = null;
-
-	function queueLicenseSave(immediate = false) {
-		if (!licenseInput) {
-			return;
-		}
-
-		const normalizedKey = normalizeLicenseKeyValue(licenseInput.value);
-		licenseInput.value = normalizedKey;
-		if (saveTimeoutId) {
-			window.clearTimeout(saveTimeoutId);
-			saveTimeoutId = 0;
-		}
-		if (normalizedKey === lastSavedLicenseValue) {
-			return;
-		}
-
-		const runSave = () => {
-			saveLicenseKeyFromInput()
-				.then(() => {
-					lastSavedLicenseValue = normalizeLicenseKeyValue(licenseInput.value);
-				})
-				.catch((error) => {
-					console.warn(`[License] Auto-save handler failed: ${error?.stack || error?.message || String(error)}`);
-				});
-		};
-
-		if (immediate) {
-			runSave();
-			return;
-		}
-
-		saveTimeoutId = window.setTimeout(runSave, 500);
-	}
-
-	if (licenseInput) {
-		licenseInput.addEventListener('input', () => {
-			const normalizedKey = normalizeLicenseKeyValue(licenseInput.value);
-			licenseInput.value = normalizedKey;
-			if (normalizedKey === lastSavedLicenseValue && normalizedKey.startsWith(MSG_MANAGER_LICENSE_PREFIX) && normalizedKey.includes('.')) {
-				refreshStoredLicenseStatus();
-			} else {
-				setLicenseStatus(MSG_MANAGER_LICENSE_STATUS.notFound);
+	const activate = document.getElementById('activate-license');
+	if (licenseInput && activate) {
+		activate.addEventListener('click', async () => {
+			activate.disabled = licenseInput.readOnly = true;
+			try {
+				await msgManagerLicenseReady;
+				if (!await saveLicenseKeyFromInput()) return;
+				const section = activate.closest('details');
+				if (section) section.open = false;
+				else if (typeof closeSettingsPanelUI === 'function') closeSettingsPanelUI();
+				else document.getElementById('close-settings').click();
+			} finally {
+				licenseInput.readOnly = activate.disabled = false;
 			}
-			queueLicenseSave(false);
-		});
-		licenseInput.addEventListener('blur', () => {
-			queueLicenseSave(true);
 		});
 	}
 
 	const settingsButton = document.getElementById('settings-button');
 	if (settingsButton) {
 		settingsButton.addEventListener('click', () => {
-			Promise.all([
-				loadLicenseKeyIntoInput(),
-				refreshStoredLicenseStatus()
-			]).then(() => {
-				if (licenseInput) {
-					lastSavedLicenseValue = normalizeLicenseKeyValue(licenseInput.value);
-				}
-			}).catch((error) => {
+			if (activate?.disabled) return;
+			Promise.all([loadLicenseKeyIntoInput(), refreshActiveLicenseIfNeeded()]).catch((error) => {
 				console.warn(`[License] Settings button handler failed: ${error?.stack || error?.message || String(error)}`);
 			});
 		});
