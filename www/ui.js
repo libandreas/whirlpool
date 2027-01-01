@@ -25,7 +25,7 @@
 	let rendering = false;
 	let warnOnEmpty = false;
 	let searchFailed = false;
-	let searchTrial = null;
+	let searchUsage = null;
 	let scrollToSearchResult = false;
 	let searchScrollFrame = 0;
 	let lastSearchKeyword = null;
@@ -188,14 +188,13 @@
 					updateResultsVisibility();
 					continue;
 				}
-				if (data.type === 'results' && searchTrial?.status === 'unchecked') {
-					const trial = searchTrial;
-					trial.status = 'checking';
+				if (data.type === 'results' && searchUsage && !searchUsage.allowed) {
+					const usage = searchUsage;
 					updateSearchStatus();
-					const allowed = await checkUserTrial();
-					if (data.id !== revision || searchTrial !== trial) continue;
-					trial.status = allowed ? 'allowed' : 'denied';
-					if (!allowed) {
+					usage.pending ??= checkUserUsage();
+					usage.allowed = await usage.pending;
+					if (searchUsage !== usage) continue;
+					if (!usage.allowed) {
 						stopWorker();
 						stopSearchScroll();
 						window.searchUiMemory?.clearResults();
@@ -206,7 +205,7 @@
 						updateResultsVisibility();
 						return;
 					}
-					if (activeDocuments.get(data.viewKey) !== active || data.threshold !== Number(similarityInput.value) || pendingPages.has(key)) continue;
+					if (data.id !== revision || activeDocuments.get(data.viewKey) !== active || data.threshold !== Number(similarityInput.value) || pendingPages.has(key)) continue;
 				}
 				if (!item) {
 					item = document.createElement('li');
@@ -303,7 +302,7 @@
 		} finally { rendering = false; updateSearchStatus(); }
 	}
 
-	function stopWorker() {
+	function stopWorker(keepUsage = false) {
 		clearTimeout(thresholdTimer);
 		revision++;
 		searchController?.abort();
@@ -314,14 +313,17 @@
 		workerBusy = false;
 		pendingPages.clear();
 		warnOnEmpty = false;
-		searchTrial = null;
+		if (!keepUsage) {
+			searchUsage = null;
+		}
 		updateSearchStatus();
 	}
 
 	async function submitSearch(warn = false) {
 		if (input.value.trim().length === 1) return;
 		if (warn && (!input.value.trim() || !activeDocuments.size)) return;
-		stopWorker();
+		// Changing only the similarity threshold reuses the same search and its pending usage check.
+		stopWorker(!warn && input.value.trim() === submittedQuery && Boolean(submittedQuery));
 		submittedQuery = input.value.trim();
 		// Optional search UI memory: a new search replaces the previous snapshot.
 		window.searchUiMemory?.begin(input.value, submittedQuery, Number(similarityInput.value));
@@ -335,7 +337,7 @@
 			window.scrollTo({ top: 0, behavior: 'instant' });
 		}
 		warnOnEmpty = warn;
-		searchTrial = { status: 'unchecked' };
+		searchUsage ??= { pending: null, allowed: false };
 		const id = revision;
 		searchController = new AbortController();
 		const signal = searchController.signal;

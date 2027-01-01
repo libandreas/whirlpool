@@ -10,7 +10,7 @@ Choose your OCR language under **Settings and license** before adding files. OCR
 
 The browser app supports exact search and OCR. The [desktop edition](https://libandreas.github.io/whirlpool/) also supports spelling variations and related terms.
 
-The trial lasts 14 days. Enter a purchased key under **Settings and license**.
+You get 10 free searches every 48 hours. The 48-hour period starts when a search first returns results. Each successful search counts once across all documents. Opening results or adjusting the similarity threshold doesn’t count as another search. Enter a license key under **Settings and license** for unlimited searches.
 
 The static site is served from the repository root at `/whirlpool/`. The two app pages share saved settings and a local index. Moving to a different website origin requires granting folder access again.
 

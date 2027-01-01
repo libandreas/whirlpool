@@ -62,6 +62,7 @@
 !/common/text-cleaner.js
 !/common/errors-handler.css
 !/common/errors-handler.js
+!/common/message-manager.js
 !/common/message-manager-trial.js
 !/common/message-manager-review.js
 

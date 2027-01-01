@@ -49,7 +49,7 @@
 	<script defer src="fuzzy-matching.js"></script>
 	<script defer src="document-search.js"></script>
 	<script defer src="parser.js"></script>
-	<script defer src="../common/message-manager-trial.js"></script>
+	<script defer src="../common/message-manager.js"></script>
 	<script defer src="../common/message-manager-review.js"></script>
 	<!-- Optional search UI memory: remove this script to disable saved searches and keywords. -->
 	<script defer src="search-ui-memory.js"></script>
@@ -92,28 +92,25 @@
 
 
 
-	<div id="trial-license-screen" class="ufo-login-overlay" role="dialog" aria-modal="true" aria-labelledby="trial-license-title" hidden>
+	<div id="usage-limit-screen" class="ufo-login-overlay" role="dialog" aria-modal="true" aria-labelledby="usage-limit-title" hidden>
 		<div class="ufo-login-popup">
-			<div class="ufo-login-header">
-				<div class="ufo-error-icon">🔑</div>
-				<h3 id="trial-license-title" class="ufo-login-title"></h3>
-				<p>Για να συνεχίσετε να χρησιμοποιείτε τη σημασιολογική αναζήτηση, αγοράστε μια άδεια χρήσης ή εισαγάγετε το κλειδί της άδειας που έχετε ήδη.</p>
-			</div>
-			<div class="ufo-login-buttons">
-				<div class="ufo-login-main-buttons">
-					<!--
-					<a data-usage-purchase-link class="login-btn primary" target="_blank" rel="noopener noreferrer">
-						<span aria-hidden="true">💎</span>
-						Purchase
-					</a>
-					-->
-					<button type="button" data-usage-submit-license class="login-btn white"><span aria-hidden="true">🔑</span> Εισαγωγή κλειδιού άδειας χρήσης</button>
+			<div id="usage-purchase-view">
+				<div class="ufo-login-header">
+					<div class="ufo-error-icon">🔑</div>
+					<h3 id="usage-limit-title" class="ufo-login-title">Εξαντλήθηκαν οι δωρεάν χρήσεις σου</h3>
+					<h4>Οι δωρεάν χρήσεις σου ανανεώνονται στις <span data-usage-reset-time></span>.<span data-usage-wait> Περίμενε μέχρι τότε ή κάνε αναβάθμιση για απεριόριστη χρήση.</span></h4>
+				</div>
+				<div class="ufo-login-buttons">
+					<div class="ufo-login-main-buttons">
+						<!-- <a data-usage-purchase-link class="login-btn primary" target="_blank" rel="noopener noreferrer">Αγορά άδειας</a> -->
+						<button type="button" data-usage-submit-license class="login-btn white"><span aria-hidden="true">🔑</span> Εισαγωγή κλειδιού</button>
+					</div>
+				</div>
+				<div class="ufo-login-header">
+					<h4>Πληρώνεις μία φορά και έχεις απεριόριστη χρήση και δωρεάν ενημερώσεις. Δεν χρειάζεται συνδρομή.</h4>
 				</div>
 			</div>
-			<div class="ufo-login-header">
-				<p>Για την απόκτηση άδειας χρήσης, απευθυνθείτε στον προμηθευτή σας ή επισκεφθείτε την επίσημη ιστοσελίδα του προϊόντος.</p>
-			</div>
-			<button type="button" class="ufo-login-close close-popup" id="close-trial-license" aria-label="Κλείσιμο">❌</button>
+			<button type="button" class="ufo-login-close close-popup" id="close-usage-limit-screen" aria-label="Κλείσιμο">❌</button>
 		</div>
 	</div>
 

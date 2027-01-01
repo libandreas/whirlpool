@@ -1606,14 +1606,6 @@ select>option {
 	margin-bottom: 0;
 }
 
-#trial-license-screen .ufo-login-main-buttons {
-	flex-direction: row;
-}
-
-#trial-license-screen .login-btn {
-	flex: 1 1 0;
-}
-
 .ufo-login-social-section {
 	text-align: center;
 	margin-top: 30px;
@@ -2510,22 +2502,6 @@ img[data-status] {
 
 
 
-#trial-license-screen[hidden] {
-	display: none !important;
-}
-#trial-license-screen:not([hidden]) {
-	display: block;
-}
-#trial-license-screen {
-	background: rgba(61, 69, 83, 0.58);
-	-webkit-backdrop-filter: blur(5px);
-	backdrop-filter: blur(5px);
-}
-#trial-license-screen .ufo-login-header a[href^="mailto:"] {
-	color: white;
-	text-decoration: underline;
-}
-
 .ufo-login-popup {
 	text-align: center;
 	overflow-wrap: anywhere;
@@ -2539,4 +2515,55 @@ img[data-status] {
 	font: 700 17px/1.4 "Noto Sans", Arial, sans-serif;
 	text-transform: none;
 	letter-spacing: normal;
+}
+
+#usage-limit-screen[hidden] {
+	display: none !important;
+}
+#usage-limit-screen:not([hidden]) {
+	display: block;
+}
+#usage-limit-screen {
+	padding: 70px 16px 24px;
+	font: 13px/1.5 "Noto Sans", Arial, sans-serif;
+	background: rgba(61, 69, 83, 0.52);
+	-webkit-backdrop-filter: blur(5px);
+	backdrop-filter: blur(5px);
+}
+#usage-limit-screen .ufo-login-header > h4,
+#usage-limit-screen .ufo-login-header > p {
+	margin: 1em 0;
+	font: 400 15px/1.5 "Noto Sans", Arial, sans-serif;
+}
+#usage-limit-screen .ufo-login-header a[href^="mailto:"] {
+	color: white;
+	text-decoration: underline;
+}
+#usage-limit-screen .ufo-login-popup {
+	text-align: center;
+	overflow-wrap: anywhere;
+}
+#usage-limit-screen .ufo-login-main-buttons {
+	display: flex;
+	flex-flow: row nowrap;
+	justify-content: center;
+	gap: 12px;
+}
+#usage-limit-screen .ufo-login-main-buttons .login-btn {
+	box-sizing: border-box;
+	flex: 1 1 0;
+	min-width: 0;
+	margin: 0;
+	padding: 12px 16px;
+	border-radius: 12px;
+	font: 700 17px/1.4 "Noto Sans", Arial, sans-serif;
+	text-transform: none;
+	letter-spacing: normal;
+}
+#usage-limit-screen .ufo-login-close {
+	position: absolute;
+	top: 14px;
+	right: 14px;
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
 }

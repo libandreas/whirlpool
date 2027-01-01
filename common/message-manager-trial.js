@@ -24,6 +24,13 @@ let msgManagerLicensePublicKeyPromise = null;
 let msgManagerLicenseRemoteValidationCount = 0;
 let msgManagerLicenseReady;
 
+function getMessageManagerLanguage() {
+	const language = typeof MSG_MANAGER_UI_LANGUAGE !== 'undefined'
+		? MSG_MANAGER_UI_LANGUAGE
+		: document.documentElement.lang;
+	return /^el(?:[-_]|$)/i.test(language) ? 'el' : 'en';
+}
+
 function setLicenseStatus(statusText, errorMessage) {
 	const statusElement = document.getElementById('license-key-status');
 	if (!statusElement) {
@@ -33,9 +40,11 @@ function setLicenseStatus(statusText, errorMessage) {
 	const normalizedStatusText = String(statusText || MSG_MANAGER_LICENSE_STATUS.notFound);
 	const showsUsage = normalizedStatusText === MSG_MANAGER_LICENSE_STATUS.notFound;
 	statusElement.dataset.licenseStatus = normalizedStatusText;
-	const greek = document.documentElement.lang === 'el-GR';
+	const greek = getMessageManagerLanguage() === 'el';
 	let displayText = showsUsage ? statusElement.dataset.usageText : normalizedStatusText;
-	if (greek && !showsUsage) {
+	if (typeof MSG_MANAGER_USAGE_LIMIT !== 'undefined' && normalizedStatusText.startsWith(MSG_MANAGER_LICENSE_STATUS.gumroadValid)) {
+		displayText = (greek ? 'Έγκυρη άδεια' : 'Valid license') + normalizedStatusText.slice(MSG_MANAGER_LICENSE_STATUS.gumroadValid.length);
+	} else if (greek && !showsUsage) {
 		const status = MSG_MANAGER_LICENSE_STATUS;
 		if (normalizedStatusText === status.connecting) displayText = 'Σύνδεση…';
 		else if (normalizedStatusText === status.connectionError) displayText = 'Σφάλμα σύνδεσης';
@@ -46,7 +55,10 @@ function setLicenseStatus(statusText, errorMessage) {
 			displayText = 'Έγκυρη άδεια μέσω Gumroad' + normalizedStatusText.slice(status.gumroadValid.length);
 		}
 	}
-	statusElement.textContent = errorMessage || displayText || (greek ? 'Έλεγχος άδειας χρήσης…' : 'Loading usage...');
+	const fallbackText = statusElement.dataset.usageLoaded === '1'
+		? (greek ? 'Δεν βρέθηκε άδεια.' : 'No license found.')
+		: (greek ? 'Έλεγχος άδειας χρήσης…' : 'Loading usage...');
+	statusElement.textContent = errorMessage || displayText || fallbackText;
 	statusElement.classList.toggle('success', normalizedStatusText.startsWith(MSG_MANAGER_LICENSE_STATUS.valid) || normalizedStatusText.startsWith(MSG_MANAGER_LICENSE_STATUS.gumroadValid));
 	statusElement.classList.toggle('invalid', normalizedStatusText === MSG_MANAGER_LICENSE_STATUS.invalid || normalizedStatusText === MSG_MANAGER_LICENSE_STATUS.connectionError);
 
@@ -337,22 +349,26 @@ async function saveLicenseKeyFromInput() {
 		licenseInput.value = normalizedKey;
 		setLicenseStatus(validationResult.status, validationResult.error);
 
+		const now = String(Date.now());
 		if (!normalizedKey) {
 			await Promise.all([
 				setStorageData(MSG_MANAGER_LICENSE_STORAGE_KEY, ''),
-				setStorageData('.skia/active.txt', '0')
+				setStorageData('.skia/active.txt', '0'),
+				setStorageData('.skia/license-check.txt', now)
 			]);
 		} else if (isLicenseValidationConnectionError(validationResult)) {
 			await setStorageData(MSG_MANAGER_LICENSE_STORAGE_KEY, normalizedKey);
 		} else if (!validationResult.valid) {
 			await Promise.all([
 				setStorageData(MSG_MANAGER_LICENSE_STORAGE_KEY, normalizedKey),
-				setStorageData('.skia/active.txt', '0')
+				setStorageData('.skia/active.txt', '0'),
+				setStorageData('.skia/license-check.txt', now)
 			]);
 		} else {
 			await Promise.all([
 				setStorageData(MSG_MANAGER_LICENSE_STORAGE_KEY, normalizedKey),
-				setStorageData('.skia/active.txt', '1')
+				setStorageData('.skia/active.txt', '1'),
+				setStorageData('.skia/license-check.txt', now)
 			]);
 		}
 		if (!isLicenseValidationConnectionError(validationResult)) {
@@ -429,6 +445,16 @@ function setupLicenseKeyPersistence() {
 				licenseInput.readOnly = activate.disabled = false;
 			}
 		});
+		licenseInput.addEventListener('change', async () => {
+			if (activate.disabled || normalizeLicenseKeyValue(licenseInput.value)) return;
+			activate.disabled = licenseInput.readOnly = true;
+			try {
+				await msgManagerLicenseReady;
+				await saveLicenseKeyFromInput();
+			} finally {
+				licenseInput.readOnly = activate.disabled = false;
+			}
+		});
 	}
 
 	const settingsButton = document.getElementById('settings-button');
@@ -446,11 +472,90 @@ const trialStorageKey = '.skia/check-usage.txt';
 const trialDayMs = 86400000;
 let trialStatusTimer;
 
+async function requestAppUsage(consume = false) {
+	await initStorage();
+	return navigator.locks.request(MSG_MANAGER_USAGE_STORAGE_KEY, async () => {
+		if (String(await getStorageData('.skia/active.txt') ?? '').trim() === '1') return { licensed: true, allowed: true };
+		const record = parseMsgManagerTextRecord(await getStorageData(MSG_MANAGER_USAGE_STORAGE_KEY));
+		const now = Date.now();
+		let start = Number(record.resetAt ?? now);
+		let count = Number(record.count ?? 0);
+		const revision = Number(record.revision ?? 0);
+		if (![start, count, revision].every(value => Number.isSafeInteger(value) && value >= 0)) throw new Error('Invalid usage record.');
+		if (now < start || now - start >= MSG_MANAGER_RESET) {
+			start = now;
+			count = 0;
+		}
+		const allowed = count < MSG_MANAGER_USAGE_LIMIT;
+		if (allowed && consume) {
+			record.resetAt = start;
+			record.count = ++count;
+			record.revision = revision + 1;
+			const value = serializeMsgManagerTextRecord(record);
+			await setStorageData(MSG_MANAGER_USAGE_STORAGE_KEY, value);
+			if (await getStorageData(MSG_MANAGER_USAGE_STORAGE_KEY) !== value) throw new Error('Could not save usage state.');
+		}
+		return { licensed: false, allowed, regularRemaining: Math.max(0, MSG_MANAGER_USAGE_LIMIT - count), resetTimestamp: count ? start + MSG_MANAGER_RESET : null };
+	});
+}
+
+function updateUsageStatus(state) {
+	clearTimeout(trialStatusTimer);
+	const screen = document.getElementById('usage-limit-screen');
+	if (screen && (state.licensed || state.regularRemaining > 0)) screen.hidden = true;
+	if (state.licensed) return;
+	const remaining = state.regularRemaining;
+	const reset = state.resetTimestamp && new Date(state.resetTimestamp).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+	const text = `${remaining} free ${remaining === 1 ? 'use' : 'uses'} left.` + (reset ? ` Resets ${reset}.` : '');
+	const status = document.getElementById('license-key-status');
+	if (status) {
+		status.dataset.usageText = text;
+		status.dataset.usageLoaded = '1';
+		if (!status.dataset.licenseStatus || status.dataset.licenseStatus === MSG_MANAGER_LICENSE_STATUS.notFound) status.textContent = text;
+		if (reset) trialStatusTimer = setTimeout(refreshUsageStatus, Math.max(0, state.resetTimestamp - Date.now()));
+	}
+	if (screen && reset) screen.querySelector('[data-usage-reset-time]').textContent = reset;
+	return text;
+}
+
+async function refreshUsageStatus() {
+	try {
+		updateUsageStatus(await requestAppUsage());
+	} catch (error) {
+		trigger_error(`Could not read usage: ${error.message}`);
+	}
+}
+
+async function checkUserUsage() {
+	try {
+		await msgManagerLicenseReady;
+		const state = await requestAppUsage(true);
+		if (state.licensed) return true;
+		const text = updateUsageStatus(state);
+		if (!state.allowed) {
+			const screen = document.getElementById('usage-limit-screen');
+			if (screen) {
+				screen.hidden = false;
+				document.getElementById('close-usage-limit-screen').focus();
+			} else {
+				trigger_warning(`${text} Enter your license key in Settings for unlimited use.`);
+			}
+			return false;
+		}
+		document.dispatchEvent(new CustomEvent('usage-state-changed', { detail: state }));
+		if (state.regularRemaining <= 3) trigger_warning(text);
+		return true;
+	} catch (error) {
+		trigger_error(`Could not check usage: ${error.message}`);
+		return false;
+	}
+}
+
 function updateTrialStatus(startedAt) {
 	const status = document.getElementById('license-key-status');
 	if (!status) return;
 	clearTimeout(trialStatusTimer);
-	const greek = document.documentElement.lang === 'el-GR';
+	const greek = getMessageManagerLanguage() === 'el';
 	let text = greek ? 'Η δοκιμαστική περίοδος δεν έχει ξεκινήσει ακόμη.' : 'The trial has not started yet.';
 	if (startedAt !== undefined) {
 		const start = Number(startedAt);
@@ -470,6 +575,7 @@ function updateTrialStatus(startedAt) {
 		}
 	}
 	status.dataset.usageText = text;
+	status.dataset.usageLoaded = '1';
 	if (!status.dataset.licenseStatus || status.dataset.licenseStatus === MSG_MANAGER_LICENSE_STATUS.notFound) {
 		status.textContent = text;
 	}
@@ -517,13 +623,16 @@ async function checkUserTrial(onTrialNotice) {
 		});
 		if (!trial) return true;
 		if (!trial.expired && !trial.showWarning) return true;
-		const licensePrompt = `Purchase a license or enter your existing license key to continue using ${MSG_MANAGER_TRIAL_APP_NAME}`;
+		const greek = getMessageManagerLanguage() === 'el';
+		const licensePrompt = greek
+			? `Για να συνεχίσεις να χρησιμοποιείς το ${MSG_MANAGER_TRIAL_APP_NAME}, αγόρασε άδεια χρήσης ή πληκτρολόγησε το κλειδί σου`
+			: `Purchase a license or enter your existing license key to continue using ${MSG_MANAGER_TRIAL_APP_NAME}`;
 		if (trial.expired) {
 			const heading = document.getElementById('trial-license-title');
-			const title = 'The free trial period has ended.';
+			const title = greek ? 'Η δωρεάν δοκιμαστική περίοδος έληξε.' : 'The free trial period has ended.';
 			const screen = document.getElementById('trial-license-screen');
 			if (screen) {
-				heading.textContent = document.documentElement.lang === 'el-GR' ? 'Η δωρεάν δοκιμαστική περίοδος έληξε.' : title;
+				heading.textContent = title;
 				screen.hidden = false;
 				document.getElementById('close-trial-license').focus();
 			} else {
@@ -532,13 +641,20 @@ async function checkUserTrial(onTrialNotice) {
 			onTrialNotice?.(trial);
 			return false;
 		}
-		const unit = trial.daysLeft === 1 ? 'day' : 'days';
-		trigger_warning(`${trial.daysLeft} ${unit} left in the free trial. ${licensePrompt} after the trial ends.`);
+		if (greek) {
+			const remaining = trial.daysLeft === 1 ? 'Απομένει μία ημέρα' : `Απομένουν ${trial.daysLeft} ημέρες`;
+			trigger_warning(`${remaining} δωρεάν δοκιμής. ${licensePrompt}.`);
+		} else {
+			const unit = trial.daysLeft === 1 ? 'day' : 'days';
+			trigger_warning(`${trial.daysLeft} ${unit} left in the free trial. ${licensePrompt} after the trial ends.`);
+		}
 		onTrialNotice?.(trial);
 		return true;
 	} catch (error) {
 		console.error(`[Trial Check] Failed: ${error?.stack || error?.message || String(error)}`);
-		trigger_error(`Could not check trial: ${error.message}`);
+		const prefix = getMessageManagerLanguage() === 'el'
+			? 'Αποτυχία ελέγχου της δοκιμαστικής περιόδου' : 'Could not check trial';
+		trigger_error(`${prefix}: ${error.message}`);
 		return false;
 	}
 }
@@ -551,11 +667,38 @@ document.addEventListener('DOMContentLoaded', () => {
 		console.warn(`[License] Initial license input load failed: ${error?.stack || error?.message || String(error)}`);
 	});
 	setupLicenseKeyPersistence();
+	if (typeof MSG_MANAGER_USAGE_LIMIT !== 'undefined') {
+		if (document.getElementById('license-key-status')) {
+			void refreshUsageStatus();
+			document.getElementById('settings-button')?.addEventListener('click', refreshUsageStatus);
+			document.addEventListener('license-status-changed', refreshUsageStatus);
+			document.addEventListener('visibilitychange', () => {
+				if (!document.hidden) void refreshUsageStatus();
+			});
+		}
+		return;
+	}
 	const refreshTrialStatus = () => navigator.locks.request(trialStorageKey, async () => {
 		const record = parseMsgManagerTextRecord(await getStorageData(trialStorageKey));
 		updateTrialStatus(record.trialStartedAt);
-	}).catch(error => console.warn(`[Trial] Could not read trial status: ${error.message}`));
+	}).catch(error => {
+		console.warn(`[Trial] Could not read trial status: ${error.message}`);
+		const status = document.getElementById('license-key-status');
+		if (status) {
+			status.dataset.usageLoaded = '1';
+			if (!status.dataset.licenseStatus || status.dataset.licenseStatus === MSG_MANAGER_LICENSE_STATUS.notFound) {
+				setLicenseStatus(MSG_MANAGER_LICENSE_STATUS.notFound);
+			}
+		}
+	});
 	refreshTrialStatus();
+	if (typeof uiLanguageEvents !== 'undefined' && document.getElementById('license-key-status')) {
+		uiLanguageEvents.addEventListener('change', () => {
+			const status = document.getElementById('license-key-status');
+			if (status.dataset.licenseStatus) setLicenseStatus(status.dataset.licenseStatus);
+			void refreshTrialStatus();
+		});
+	}
 	document.addEventListener('visibilitychange', () => {
 		if (!document.hidden) refreshTrialStatus();
 	});
