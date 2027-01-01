@@ -68,6 +68,9 @@
 !/www/
 !/www/index.html
 !/www/index-el.html
+!/www/index-mobile-3.html
+!/www/index-mobile-3-el.html
+!/www/mobile-3.css
 !/www/tab-3.js
 !/www/api-manager-3.css
 !/www/desktop-start.js
