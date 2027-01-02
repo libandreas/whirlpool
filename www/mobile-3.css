@@ -46,6 +46,10 @@ body,
 	font-size: 17px;
 }
 
+.folder-access-revoke {
+	font-size: 15px;
+}
+
 #nav li,
 #settingsdiv :is(p, li),
 .document-source-heading,
