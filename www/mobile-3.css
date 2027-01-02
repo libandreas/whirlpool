@@ -25,14 +25,20 @@ html {
 	-webkit-text-size-adjust: 100%;
 }
 
-body,
 #nav li,
 #nav li :is(a, button),
 #topmenu > li,
 #settingsdiv,
-#settingsdiv :is(label, p, small, .field-hint, button, input, select, textarea),
+#settingsdiv :is(h4, h5, label, p, small, .field-hint, button, input, select, option, textarea, output),
+#settingsdiv select.api-input,
+#settingsdiv select.btn.primary-btn,
+#settingsdiv #custom-api-message,
+.pdf-action-button {
+	font-size: 17px;
+}
+
+body,
 #pdf-search-input,
-.pdf-action-button,
 .pdf-tolerance-control,
 .document-search-home,
 .document-source-heading,
@@ -42,8 +48,9 @@ body,
 .active-document-name,
 .document-file-status,
 .document-progress-label,
-.pdf-search-empty-state {
-	font-size: 17px;
+.pdf-search-empty-state,
+.pdf-search-empty-state p {
+	font-size: 16px;
 }
 
 .folder-access-revoke {
@@ -60,12 +67,6 @@ body,
 }
 
 @media (max-width: 600px) {
-	#settingsdiv p,
-	.pdf-search-empty-state p {
-		font-size: 15pt;
-		line-height: 27px;
-	}
-
 	#settingsdiv :is(input, select, textarea, button),
 	#pdf-search-input {
 		box-sizing: border-box;
@@ -73,7 +74,6 @@ body,
 	}
 
 	.document-keyword-tree {
-		font-size: 14pt;
 		line-height: 27px;
 	}
 }
