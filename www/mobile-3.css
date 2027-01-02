@@ -1,3 +1,26 @@
+#nav > .install-app-banner {
+	padding: 0;
+	background: #235846;
+	color: white;
+}
+
+#nav > .install-app-banner[hidden] {
+	display: none;
+}
+
+#nav #install-app {
+	display: block;
+	width: 100%;
+	padding: 13px 20px;
+	font: inherit;
+	text-align: left;
+}
+
+#install-app .install-app-description {
+	display: block;
+	font-size: 0.9em;
+}
+
 html {
 	-webkit-text-size-adjust: 100%;
 }
